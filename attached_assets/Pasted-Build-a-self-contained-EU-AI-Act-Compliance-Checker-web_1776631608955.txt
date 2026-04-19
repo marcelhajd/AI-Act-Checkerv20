@@ -1,0 +1,223 @@
+Build a self-contained EU AI Act Compliance Checker web app using plain HTML, CSS, and Vanilla JavaScript only. No frameworks, no backend, no npm. All code in a single index.html file (with inline or linked style.css and app.js). The app will be hosted on Replit and embedded into a WordPress site via iframe, so it must be fully iframe-compatible.
+
+---
+
+## Branding
+
+This app is for LexRatio (lexratio.eu), a legal tech consultancy.
+
+- Logo: `LexRatio` — "Lex" in gold, "Ratio" in white
+- Tagline: *Legal Intelligence, Engineered.*
+- Colors: navy `#0D1B2A`, gold `#E8A838`, white `#FFFFFF`, light grey `#F4F6F8`
+- Fonts: Inter (body), Playfair Display (headings) — load from Google Fonts
+- Footer on every screen: *"© LexRatio | lexratio.eu | This tool does not constitute legal advice."*
+- At the top of the JS file, define: `const CONSULTATION_URL = "https://lexratio.eu"` and `const LEXRATIO_SITE = "https://lexratio.eu"` for easy future edits.
+
+---
+
+## App Flow
+
+### Screen 1 — Welcome
+- LexRatio logo and tagline
+- Headline: "EU AI Act Compliance Checker"
+- Subheadline: "Assess your AI system's compliance with EU Regulation 2024/1689 in under 10 minutes."
+- One sentence on who it is for: providers, deployers, compliance officers
+- Button: "Start Assessment →"
+- Disclaimer: "This tool provides a preliminary compliance overview and does not constitute legal advice."
+
+---
+
+### Screen 2 — 10-Step Wizard
+
+Show a fixed left sidebar on desktop listing all 10 module names with a checkmark when completed. On mobile, show a top progress bar (Step X of 10). Users can navigate Back / Next or click any module in the sidebar.
+
+Each module has:
+- A short plain-language explanation of the legal obligation (2–3 sentences, expandable "Why does this matter?" section)
+- A checklist where each item has three options: **Yes / Partial / No**
+- A small ℹ️ icon next to each item that shows a tooltip with the relevant EU AI Act article or annex reference on hover/tap
+
+Save answers to localStorage so users can return and continue later.
+
+---
+
+#### Module 1 — AI System Classification (Annex II & III, Article 6)
+
+Display Yes / No / Unsure radio questions:
+
+1. Is your AI integrated into a product covered by EU safety legislation (e.g. medical devices, machinery, aviation)? *(Annex II)*
+2. Does your AI perform biometric identification or categorisation of persons?
+3. Is your AI used in critical infrastructure management (energy, water, transport)?
+4. Does your AI affect access to education or vocational training?
+5. Does your AI assist in employment or HR decisions (e.g. CV screening, performance monitoring)?
+6. Does your AI affect access to essential services (e.g. credit scoring, insurance)?
+7. Is your AI used by law enforcement (e.g. risk assessment, predictive policing)?
+8. Does your AI affect migration, asylum, or border control decisions?
+9. Is your AI used in judicial or democratic processes?
+
+After answering, show a classification result banner:
+- Any "Yes" → ⚠️ "Your system is likely HIGH-RISK under Annex III. Full compliance obligations apply."
+- All "No" → ✅ "Your system may not be high-risk. Some obligations may still apply. Consult a legal expert."
+- Any "Unsure" → ⚠️ "Classification is uncertain. Proceed with the full checklist as a precaution."
+
+---
+
+#### Module 2 — Risk Management System (Article 9)
+
+- A formal risk management process is documented for the AI system lifecycle
+- All risks to health, safety, and fundamental rights have been identified and analysed
+- Likelihood and severity of each risk has been evaluated
+- Risk mitigation measures have been implemented (by design, safeguards, or operational controls)
+- Adversarial and foreseeable misuse scenarios have been considered
+- The risk register is regularly reviewed and updated
+- Post-market feedback is incorporated into the risk management process
+- Vulnerable groups (e.g. children) have been specifically considered
+- A Fundamental Rights Impact Assessment (FRIA) has been conducted or is planned
+
+---
+
+#### Module 3 — Data Governance & Quality (Article 10)
+
+- Training, validation, and test datasets are documented with sources and provenance
+- Datasets have been assessed for relevance and representativeness
+- Data quality issues (errors, noise, missing values) have been identified and addressed
+- A bias audit has been conducted across all datasets
+- Bias mitigation measures are in place (re-sampling, debiasing techniques, etc.)
+- Assumptions made about data are explicitly documented
+- Data governance procedures cover collection, labelling, cleaning, and versioning
+- If special category data is used for bias testing, strict safeguards and pseudonymisation are applied
+- GDPR lawful basis for processing personal data in the AI pipeline has been confirmed
+
+---
+
+#### Module 4 — Technical Documentation (Annex IV & Article 11)
+
+- A Technical Documentation file (Annex IV) has been compiled
+- System overview, intended purpose, and provider identity are documented
+- Model architecture, algorithms, and key design decisions are described
+- Training pipeline and data flow are documented (including diagrams if applicable)
+- Performance metrics (accuracy, robustness) are documented with conditions and assumptions
+- Known limitations and foreseeable failure modes are described
+- A risk management summary is included in the documentation
+- Test logs are dated and signed off by a responsible person
+- The documentation is kept up-to-date with each significant system change
+- A Post-Market Monitoring Plan is included in the documentation
+
+---
+
+#### Module 5 — Logging & Record-Keeping (Article 12)
+
+- The AI system automatically logs key events, inputs, and outputs
+- Logs are timestamped and protected against tampering
+- Access to logs is restricted to authorised personnel
+- A log retention policy of at least 10 years is in place
+- Deployers are informed how to access and use logs
+- Logging mechanisms are described in the Technical Documentation
+
+---
+
+#### Module 6 — Transparency & User Instructions (Article 13)
+
+- Instructions for use have been drafted for deployers
+- Instructions include: provider identity, intended purpose, performance metrics, and known limitations
+- Foreseeable misuse scenarios are described
+- Human oversight requirements are explicitly stated in the instructions
+- Input data requirements and conditions for reliable performance are specified
+- Instructions are written in plain language appropriate for the intended user
+- Instructions are available in the relevant EU market language(s)
+- Where applicable, the AI system's ability to explain its outputs is described
+- Disclosure that users are interacting with an AI is implemented (where applicable)
+
+---
+
+#### Module 7 — Human Oversight & Accountability (Articles 14 & 17)
+
+- The AI system is designed to allow effective human oversight during operation
+- Human operators can monitor outputs and detect anomalies
+- A human override or intervention mechanism is technically implemented
+- The oversight mode is defined: human-in-the-loop, on-the-loop, or in-command
+- Operators are trained or instructed on how to perform oversight
+- Automation bias risks are addressed in user training or interface design
+- A Quality Management System (QMS) is in place covering the AI lifecycle
+- The QMS includes procedures for corrective and preventive action (CAPA)
+- Roles and responsibilities for AI compliance are clearly assigned in the organisation
+
+---
+
+#### Module 8 — Robustness, Accuracy & Security (Article 15)
+
+- Accuracy metrics are defined, measured, and meet intended use requirements
+- The AI has been tested under stress conditions and with edge case inputs
+- Adversarial robustness has been tested (e.g. adversarial examples, evasion attacks)
+- Cybersecurity measures protect training data integrity (access controls, checksums)
+- The deployed model is protected against unauthorised access or modification
+- Input pipelines are secured against injection of malicious data
+- A fail-safe or fallback mode exists for system failures
+- Model performance consistency over time is monitored (drift detection)
+- Adherence to a recognised cybersecurity standard is planned or in place
+
+---
+
+#### Module 9 — Conformity Assessment & CE Marking (Articles 43–51)
+
+- The appropriate conformity assessment route has been determined (self-assessment vs. Notified Body)
+- All Annex IV technical documentation is complete and ready for assessment
+- An internal compliance audit has been conducted against all AI Act requirements
+- If a Notified Body is required, one has been identified and engaged
+- The EU Declaration of Conformity has been drafted or is in preparation
+- CE marking is planned before market placement
+- The system has been or will be registered in the EU AI Act public database (Article 60)
+- A process exists for assessing substantial modifications that may require re-assessment
+
+---
+
+#### Module 10 — Post-Market Monitoring & Incident Reporting (Articles 61–65)
+
+- A written Post-Market Monitoring (PMM) Plan is in place
+- Key performance metrics are actively collected from the production environment
+- A review schedule for monitoring data is defined and assigned to a responsible person
+- Deployers have a clear channel to report anomalies or incidents to the provider
+- A procedure for investigating and escalating serious incidents is documented
+- The internal threshold for a "serious incident" under Article 62 is defined
+- A report template for notifying national authorities is ready
+- Contact details for relevant national market surveillance authorities are known
+- Post-market findings feed back into the risk management system
+- Full compliance re-evaluations are scheduled at least annually
+
+---
+
+### Screen 3 — Results Dashboard
+
+Calculate compliance score: `(Yes × 1 + Partial × 0.5) / total items × 100`
+
+Show:
+- Overall score as a large percentage with a colour-coded badge: 🔴 0–39% Critical | 🟡 40–69% Partial | 🟢 70–100% Strong
+- Per-module breakdown with horizontal progress bars and traffic light indicators (Red / Amber / Green)
+- Gap Summary: list all "No" and "Partial" answers grouped by module, each with the relevant article reference
+- Button: "Download PDF Report" — generate using jsPDF (load via CDN). The PDF must include: LexRatio logo text, date of assessment, overall score, per-module scores, and the full gap list with article references.
+- CTA: "Need expert help closing these gaps? Book a compliance consultation with LexRatio." with a button linking to `CONSULTATION_URL`
+
+---
+
+## WordPress Embedding
+
+Add this as a comment block at the very top of index.html:
+
+```
+<!--
+  WORDPRESS EMBEDDING INSTRUCTIONS
+  1. Deploy this project on Replit to get a public URL (e.g. https://your-app.replit.app)
+  2. In WordPress, edit the page where you want the checker to appear
+  3. Add a "Custom HTML" block and paste:
+     <iframe src="https://your-app.replit.app" width="100%" height="920" frameborder="0" style="border-radius:8px; border:none;"></iframe>
+  4. Adjust height as needed based on your WordPress theme
+-->
+```
+
+---
+
+## Final Notes
+
+- All references must cite EU Regulation 2024/1689 (EU AI Act)
+- High-risk AI obligations apply from August 2026 — mention this on the welcome screen
+- The app must look polished and professional — it represents a legal tech brand
+- Test that the full flow works end-to-end before considering the build complete
