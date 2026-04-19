@@ -429,23 +429,16 @@ export function ResultsScreen({
               textDecoration: "none",
             }}
           >
+            Book a Compliance Consultation
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
               <path
-                d="M1.5 3.5h12a.5.5 0 0 1 .5.5v7a.5.5 0 0 1-.5.5h-12A.5.5 0 0 1 1 3V4a.5.5 0 0 1 .5-.5Z"
+                d="M3 8H13M13 8L9 4M13 8L9 12"
                 stroke="currentColor"
-                strokeWidth="1.3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M1.5 4l6 4.5 6-4.5"
-                stroke="currentColor"
-                strokeWidth="1.3"
+                strokeWidth="1.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
             </svg>
-            info@lexratio.eu
           </a>
         </div>
       </main>
