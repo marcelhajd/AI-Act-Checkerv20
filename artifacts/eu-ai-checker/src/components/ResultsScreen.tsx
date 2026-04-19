@@ -444,21 +444,47 @@ export function ResultsScreen({
           </a>
         </div>
 
-        <p
-          className="text-xs font-sans text-center"
-          style={{ color: "rgba(255,255,255,0.3)" }}
-        >
-          Need expert help closing these gaps? Book a compliance consultation
-          with LexRatio at{" "}
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
           <a
-            href={CONSULTATION_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{ color: "#E8A838" }}
+            href="mailto:info@lexratio.eu"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-sans font-medium text-sm transition-all duration-200 hover:opacity-80"
+            style={{
+              background: "rgba(255,255,255,0.06)",
+              color: "rgba(255,255,255,0.7)",
+              border: "1px solid rgba(255,255,255,0.12)",
+              textDecoration: "none",
+            }}
           >
-            lexratio.eu
+            <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+              <path
+                d="M1.5 3.5h12a.5.5 0 0 1 .5.5v7a.5.5 0 0 1-.5.5h-12A.5.5 0 0 1 1 11V4a.5.5 0 0 1 .5-.5Z"
+                stroke="currentColor"
+                strokeWidth="1.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M1 4l6.5 4.5L14 4"
+                stroke="currentColor"
+                strokeWidth="1.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            info@lexratio.eu
           </a>
-        </p>
+          <span className="text-xs font-sans" style={{ color: "rgba(255,255,255,0.25)" }}>
+            or visit{" "}
+            <a
+              href={CONSULTATION_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: "#E8A838" }}
+            >
+              lexratio.eu
+            </a>
+          </span>
+        </div>
       </main>
 
       <Footer />

@@ -3,9 +3,9 @@ interface LogoProps {
 }
 
 const sizeMap = {
-  sm: { fontSize: "1.75rem", tagline: "text-xs", gap: "2px" },
-  md: { fontSize: "2.6rem", tagline: "text-xs", gap: "4px" },
-  lg: { fontSize: "3.8rem", tagline: "text-sm", gap: "6px" },
+  sm: { fontSize: "1.6rem", tagline: "text-xs", gap: "2px" },
+  md: { fontSize: "2.4rem", tagline: "text-xs", gap: "3px" },
+  lg: { fontSize: "3.6rem", tagline: "text-sm", gap: "5px" },
 };
 
 export function Logo({ size = "md" }: LogoProps) {
@@ -15,15 +15,15 @@ export function Logo({ size = "md" }: LogoProps) {
     <div className="flex flex-col items-center" style={{ gap: s.gap }}>
       <div
         style={{
-          fontFamily: "'Cormorant Garamond', 'Cormorant', 'Playfair Display', Georgia, serif",
+          fontFamily: "'Playfair Display', Georgia, serif",
           fontSize: s.fontSize,
           fontWeight: 700,
           lineHeight: 1,
-          letterSpacing: "0.02em",
+          letterSpacing: "0.01em",
         }}
       >
-        <span style={{ color: "#FFFFFF" }}>Lex</span>
-        <span style={{ color: "#E8A838" }}>Ratio</span>
+        <span style={{ color: "#E8A838" }}>Lex</span>
+        <span style={{ color: "#FFFFFF" }}>Ratio</span>
       </div>
       <div
         className={`${s.tagline} font-sans uppercase tracking-widest`}
