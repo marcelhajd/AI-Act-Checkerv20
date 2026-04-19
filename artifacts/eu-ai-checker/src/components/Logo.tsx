@@ -1,17 +1,23 @@
-export function Logo({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
-  const sizes = {
-    sm: { text: "text-xl", tagline: "text-xs" },
-    md: { text: "text-3xl", tagline: "text-sm" },
-    lg: { text: "text-5xl", tagline: "text-base" },
-  };
-  const s = sizes[size];
+interface LogoProps {
+  size?: "sm" | "md" | "lg";
+}
+
+const sizeMap = {
+  sm: { height: "32px", tagline: "text-xs" },
+  md: { height: "44px", tagline: "text-sm" },
+  lg: { height: "60px", tagline: "text-base" },
+};
+
+export function Logo({ size = "md" }: LogoProps) {
+  const s = sizeMap[size];
 
   return (
-    <div className="flex flex-col items-center gap-1">
-      <div className={`font-serif font-bold tracking-tight ${s.text}`}>
-        <span style={{ color: "#E8A838" }}>Lex</span>
-        <span className="text-white">Ratio</span>
-      </div>
+    <div className="flex flex-col items-center gap-2">
+      <img
+        src="/lexratio-logo.png"
+        alt="LexRatio"
+        style={{ height: s.height, width: "auto", objectFit: "contain" }}
+      />
       <div
         className={`${s.tagline} font-sans tracking-widest uppercase`}
         style={{ color: "#E8A838", opacity: 0.85, letterSpacing: "0.15em" }}
