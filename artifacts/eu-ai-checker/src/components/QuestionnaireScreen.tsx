@@ -6,6 +6,7 @@ import type { QuestionAnswer, Question } from "../types";
 
 interface Props {
   answers: QuestionAnswer[];
+  isSubmitting?: boolean;
   onComplete: (answers: QuestionAnswer[]) => void;
   onBack: () => void;
 }
@@ -38,7 +39,7 @@ function ProgressBar({ current, total }: { current: number; total: number }) {
   );
 }
 
-export function QuestionnaireScreen({ answers: initialAnswers, onComplete, onBack }: Props) {
+export function QuestionnaireScreen({ answers: initialAnswers, isSubmitting = false, onComplete, onBack }: Props) {
   const [answers, setAnswers] = useState<QuestionAnswer[]>(initialAnswers);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [textValue, setTextValue] = useState("");
@@ -250,19 +251,35 @@ export function QuestionnaireScreen({ answers: initialAnswers, onComplete, onBac
 
           <button
             onClick={handleNext}
-            disabled={!canAdvance()}
+            disabled={!canAdvance() || isSubmitting}
             className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-sans font-semibold transition-all"
             style={{
-              background: canAdvance() ? "#E8A838" : "rgba(255,255,255,0.08)",
-              color: canAdvance() ? "#0D1B2A" : "rgba(255,255,255,0.25)",
-              cursor: canAdvance() ? "pointer" : "not-allowed",
-              boxShadow: canAdvance() ? "0 4px 16px rgba(232,168,56,0.25)" : "none",
+              background: canAdvance() && !isSubmitting ? "#E8A838" : "rgba(255,255,255,0.08)",
+              color: canAdvance() && !isSubmitting ? "#0D1B2A" : "rgba(255,255,255,0.25)",
+              cursor: canAdvance() && !isSubmitting ? "pointer" : "not-allowed",
+              boxShadow: canAdvance() && !isSubmitting ? "0 4px 16px rgba(232,168,56,0.25)" : "none",
+              minWidth: 140,
+              justifyContent: "center",
             }}
           >
-            {isLastQuestion ? "View Results" : "Next Question"}
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-              <path d="M6 4L10 8L6 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            {isSubmitting ? (
+              <>
+                <svg
+                  width="15" height="15" viewBox="0 0 15 15" fill="none"
+                  style={{ animation: "spin 0.8s linear infinite" }}
+                >
+                  <circle cx="7.5" cy="7.5" r="6" stroke="currentColor" strokeWidth="1.5" strokeDasharray="28" strokeDashoffset="10" />
+                </svg>
+                Saving…
+              </>
+            ) : (
+              <>
+                {isLastQuestion ? "View Results" : "Next Question"}
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                  <path d="M6 4L10 8L6 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </>
+            )}
           </button>
         </div>
 

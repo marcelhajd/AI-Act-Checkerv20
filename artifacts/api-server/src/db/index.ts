@@ -45,8 +45,30 @@ db.exec(`
     readiness_implementation INTEGER NOT NULL DEFAULT 0,
     readiness_evidence INTEGER NOT NULL DEFAULT 0,
     readiness_ownership INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    saved_at TEXT DEFAULT '',
+    updated_at TEXT DEFAULT ''
+  );
+
+  CREATE TABLE IF NOT EXISTS gaps (
+    id TEXT PRIMARY KEY,
+    assessment_id TEXT NOT NULL REFERENCES assessments(id) ON DELETE CASCADE,
+    control_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    priority TEXT NOT NULL,
+    legal_basis_stub TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'not_started',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(assessment_id, control_id)
   );
 `);
+
+// Migrate existing results table: add saved_at / updated_at columns if missing.
+// SQLite ALTER TABLE requires a constant default (not a function call).
+try {
+  db.exec(`ALTER TABLE results ADD COLUMN saved_at TEXT DEFAULT ''`);
+} catch { /* column already exists */ }
+try {
+  db.exec(`ALTER TABLE results ADD COLUMN updated_at TEXT DEFAULT ''`);
+} catch { /* column already exists */ }
 
 export default db;

@@ -79,25 +79,29 @@ curl http://localhost:8080/api/assessments/<ID>/result
 
 ## Running Tests
 
-The rules engine has 7 deterministic test cases covering all risk categories:
+### Unit tests — rules engine (no server required)
+
+7 deterministic test cases covering all risk categories:
 
 ```bash
 cd artifacts/api-server
 pnpm test
 ```
 
-Expected output:
-```
-✅ PASS: TC01 - Employment HR system (high-risk deployer)
-✅ PASS: TC02 - Real-time biometric surveillance (prohibited)
-✅ PASS: TC03 - Social scoring system (prohibited)
-✅ PASS: TC04 - AI chatbot (limited risk, transparency obligation)
-✅ PASS: TC05 - General-purpose AI model provider (limited risk / GPAI)
-✅ PASS: TC06 - Internal productivity tool (minimal risk)
-✅ PASS: TC07 - In-house judicial decision support (high-risk provider)
+### Integration tests — View Results → DB persistence (requires running server)
 
-Results: 7 passed, 0 failed out of 7 tests
+9 assertions covering the full "View Results" click flow:
+
+```bash
+cd artifacts/api-server
+pnpm run test:integration
 ```
+
+Tests verify:
+1. `POST /evaluate` returns `result_id`, role, risk, confidence, `saved_at`, and gaps
+2. `GET /result` confirms the result was actually persisted in SQLite
+3. Multiple clicks on "View Results" produce exactly **one** result row (upsert, no duplicates)
+4. `GET /assessments` list shows a single row with the correct `result_id`
 
 ## Database
 

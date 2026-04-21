@@ -18,11 +18,10 @@ router.post("/assessments", (req: Request, res: Response) => {
     };
 
     const id = randomUUID();
-    const stmt = db.prepare(
+    db.prepare(
       `INSERT INTO assessments (id, company_name, sector, company_size, geography, role_hint, use_case_summary)
        VALUES (?, ?, ?, ?, ?, ?, ?)`
-    );
-    stmt.run(id, company_name, sector, company_size, geography, role_hint ?? null, use_case_summary ?? null);
+    ).run(id, company_name, sector, company_size, geography, role_hint ?? null, use_case_summary ?? null);
 
     res.status(201).json({ id, company_name, sector, company_size, geography });
   } catch (err) {
@@ -51,14 +50,12 @@ router.post("/assessments/:id/answers", (req: Request, res: Response) => {
       "INSERT INTO answers (id, assessment_id, question_id, value) VALUES (?, ?, ?, ?)"
     );
 
-    const insertMany = db.transaction((rows: QuestionAnswer[]) => {
+    db.transaction((rows: QuestionAnswer[]) => {
       deleteStmt.run(id);
       for (const row of rows) {
         insertStmt.run(randomUUID(), id, row.question_id, row.value);
       }
-    });
-
-    insertMany(answers);
+    })(answers);
 
     res.json({ assessment_id: id, count: answers.length });
   } catch (err) {
@@ -70,13 +67,17 @@ router.post("/assessments/:id/evaluate", (req: Request, res: Response) => {
   try {
     const { id } = req.params;
 
+    // Step 1: Validate assessment exists
     const assessment = db.prepare("SELECT * FROM assessments WHERE id = ?").get(id) as Record<string, string> | undefined;
     if (!assessment) {
       res.status(404).json({ error: "Assessment not found" });
       return;
     }
 
-    const rawAnswers = db.prepare("SELECT question_id, value FROM answers WHERE assessment_id = ?").all(id) as QuestionAnswer[];
+    // Step 2: Read latest answers
+    const rawAnswers = db.prepare(
+      "SELECT question_id, value FROM answers WHERE assessment_id = ?"
+    ).all(id) as QuestionAnswer[];
 
     const intake: IntakeData = {
       company_name: assessment.company_name ?? "",
@@ -85,42 +86,86 @@ router.post("/assessments/:id/evaluate", (req: Request, res: Response) => {
       geography: assessment.geography ?? "",
     };
 
+    // Step 3: Run rules engine
     const result = evaluateAssessment(intake, rawAnswers);
 
+    // Reserve a result_id for INSERT; on conflict the existing id is kept
     const resultId = randomUUID();
-    const upsert = db.prepare(`
-      INSERT INTO results (id, assessment_id, role, risk_category, confidence, explanation_json,
-        readiness_implementation, readiness_evidence, readiness_ownership)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    const now = new Date().toISOString();
+
+    // Steps 4–5: Upsert result + upsert gap rows — all in one transaction
+    const upsertResult = db.prepare(`
+      INSERT INTO results (
+        id, assessment_id, role, risk_category, confidence, explanation_json,
+        readiness_implementation, readiness_evidence, readiness_ownership,
+        saved_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(assessment_id) DO UPDATE SET
-        role = excluded.role,
-        risk_category = excluded.risk_category,
-        confidence = excluded.confidence,
-        explanation_json = excluded.explanation_json,
+        role                     = excluded.role,
+        risk_category            = excluded.risk_category,
+        confidence               = excluded.confidence,
+        explanation_json         = excluded.explanation_json,
         readiness_implementation = excluded.readiness_implementation,
-        readiness_evidence = excluded.readiness_evidence,
-        readiness_ownership = excluded.readiness_ownership,
-        created_at = datetime('now')
+        readiness_evidence       = excluded.readiness_evidence,
+        readiness_ownership      = excluded.readiness_ownership,
+        updated_at               = excluded.updated_at
     `);
 
-    upsert.run(
-      resultId,
-      id,
-      result.role,
-      result.risk_category,
-      result.confidence,
-      JSON.stringify({
-        triggered_rules: result.triggered_rules,
-        applicable_controls: result.applicable_controls,
-        gaps: result.gaps,
-        explanation_summary: result.explanation_summary,
-      }),
-      result.readiness_scores.implementation_readiness_pct,
-      result.readiness_scores.evidence_completeness_pct,
-      result.readiness_scores.ownership_coverage_pct
-    );
+    const deleteGaps = db.prepare("DELETE FROM gaps WHERE assessment_id = ?");
 
-    res.json(result);
+    const insertGap = db.prepare(`
+      INSERT INTO gaps (id, assessment_id, control_id, title, priority, legal_basis_stub, status)
+      VALUES (?, ?, ?, ?, ?, ?, 'not_started')
+      ON CONFLICT(assessment_id, control_id) DO UPDATE SET
+        title           = excluded.title,
+        priority        = excluded.priority,
+        legal_basis_stub = excluded.legal_basis_stub
+    `);
+
+    // Execute everything atomically
+    db.transaction(() => {
+      upsertResult.run(
+        resultId,
+        id,
+        result.role,
+        result.risk_category,
+        result.confidence,
+        JSON.stringify({
+          triggered_rules: result.triggered_rules,
+          applicable_controls: result.applicable_controls,
+          gaps: result.gaps,
+          explanation_summary: result.explanation_summary,
+        }),
+        result.readiness_scores.implementation_readiness_pct,
+        result.readiness_scores.evidence_completeness_pct,
+        result.readiness_scores.ownership_coverage_pct,
+        now,
+        now,
+      );
+
+      // Clear old gaps and insert fresh ones
+      deleteGaps.run(id);
+      for (const gap of result.gaps) {
+        insertGap.run(
+          randomUUID(),
+          id,
+          gap.control.control_id,
+          gap.control.title,
+          gap.control.priority,
+          gap.control.legal_basis_stub,
+        );
+      }
+    })();
+
+    // Fetch the persisted result_id (handles ON CONFLICT where existing id is kept)
+    const saved = db.prepare("SELECT id FROM results WHERE assessment_id = ?").get(id) as { id: string } | undefined;
+    const persistedResultId = saved?.id ?? resultId;
+
+    res.json({
+      result_id: persistedResultId,
+      saved_at: now,
+      ...result,
+    });
   } catch (err) {
     res.status(500).json({ error: "Failed to evaluate assessment", detail: String(err) });
   }
@@ -148,7 +193,10 @@ router.get("/assessments/:id/result", (req: Request, res: Response) => {
 
     const answers = db.prepare("SELECT question_id, value FROM answers WHERE assessment_id = ?").all(id) as QuestionAnswer[];
 
+    const gaps = db.prepare("SELECT control_id, title, priority, legal_basis_stub, status FROM gaps WHERE assessment_id = ? ORDER BY priority ASC").all(id);
+
     res.json({
+      result_id: result.id,
       assessment_id: id,
       company_name: assessment.company_name,
       sector: assessment.sector,
@@ -160,9 +208,11 @@ router.get("/assessments/:id/result", (req: Request, res: Response) => {
         evidence_completeness_pct: result.readiness_evidence,
         ownership_coverage_pct: result.readiness_ownership,
       },
-      created_at: result.created_at,
+      saved_at: result.saved_at ?? result.created_at,
+      updated_at: result.updated_at ?? result.created_at,
       ...explanationData,
       answers,
+      persisted_gaps: gaps,
     });
   } catch (err) {
     res.status(500).json({ error: "Failed to fetch result", detail: String(err) });
@@ -173,8 +223,10 @@ router.get("/assessments", (_req: Request, res: Response) => {
   try {
     const rows = db.prepare(`
       SELECT a.id, a.company_name, a.sector, a.company_size, a.created_at,
+             r.id AS result_id,
              r.role, r.risk_category, r.confidence,
-             r.readiness_implementation, r.readiness_evidence, r.readiness_ownership
+             r.readiness_implementation, r.readiness_evidence, r.readiness_ownership,
+             r.updated_at
       FROM assessments a
       LEFT JOIN results r ON r.assessment_id = a.id
       ORDER BY a.created_at DESC
