@@ -11,39 +11,67 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **Package manager**: pnpm
 - **TypeScript version**: 5.9
 - **API framework**: Express 5
-- **Database**: PostgreSQL + Drizzle ORM
-- **Validation**: Zod (`zod/v4`), `drizzle-zod`
-- **API codegen**: Orval (from OpenAPI spec)
-- **Build**: esbuild (CJS bundle)
+- **Database**: SQLite (better-sqlite3)
+- **Validation**: Zod (`zod/v4`)
+- **Build**: esbuild (ESM bundle)
 
 ## Artifacts
 
 ### EU AI Act Compliance Checker (`artifacts/eu-ai-checker`)
-- **Type**: React + Vite web app (frontend-only, no backend)
+- **Type**: React 19 + Vite + TypeScript web app
 - **Preview path**: `/` (root)
 - **Brand**: LexRatio (lexratio.eu)
-- **Purpose**: 10-module wizard for assessing EU AI Act (Regulation 2024/1689) compliance
-- **Features**:
-  - 10-step compliance wizard with Yes/Partial/No/Unsure answers
-  - Module 1: AI System Classification with risk level banner
-  - Modules 2–10: Risk management, data governance, technical documentation, logging, transparency, human oversight, robustness, conformity assessment, post-market monitoring
-  - Left sidebar navigation on desktop (module names + checkmarks)
-  - Mobile progress bar (Step X of 10)
-  - Article reference tooltips (ℹ icon) per checklist item
-  - "Why does this matter?" expandable section per module
-  - LocalStorage persistence for resuming assessments
-  - Results dashboard: overall %, per-module scores with colour-coded progress bars
-  - Gap summary grouped by module with article references
-  - PDF report export via jsPDF CDN (loaded on demand)
-  - CTA to lexratio.eu consultation booking
+- **Purpose**: MVP AI Act compliance checker with adaptive questionnaire, deterministic rules engine, role/risk classification, and PDF report
+
+**Application flow (3 steps):**
+1. **Welcome screen** — Landing page with CTA
+2. **Intake screen** — Company name, sector, company size, geography
+3. **Questionnaire screen** — 18 adaptive questions with skip logic
+4. **Results screen** — Role, risk category, confidence, readiness scores, checklist, gap analysis, triggered rules, PDF download
+
+**Key files:**
+- `src/data/questions.ts` — 18 adaptive questions with skip logic
+- `src/data/controls.ts` — 25 compliance controls (P1/P2/P3 priority)
+- `src/lib/rules.ts` — Deterministic rules engine (no LLM dependency)
+- `src/lib/pdfExport.ts` — jsPDF-based PDF generation
+- `src/lib/storage.ts` — LocalStorage persistence
+- `src/types/index.ts` — Shared types for all entities
+
+**Results features:**
+- Role classification: Provider / Deployer / Importer / Distributor
+- Risk category: Prohibited / High / Limited / Minimal
+- Classification confidence % (based on key questions answered)
+- Readiness scores: Implementation, Evidence Completeness, Ownership Coverage
+- Prioritised control checklist filtered by role + risk
+- Top 5 compliance gaps with required evidence
+- Full explanation trace (triggered rules with article references)
+- PDF report with all findings and LexRatio branding
+
+### API Server (`artifacts/api-server`)
+- **Type**: Node.js + Express 5 + TypeScript REST API
+- **Preview path**: `/api`
+- **Database**: SQLite at `artifacts/api-server/data/compliance.db`
+
+**Endpoints:**
+- `GET /api/healthz` — Health check
+- `POST /api/assessments` — Create assessment (intake data)
+- `POST /api/assessments/:id/answers` — Save questionnaire answers
+- `POST /api/assessments/:id/evaluate` — Run rules engine, persist result
+- `GET /api/assessments/:id/result` — Fetch evaluation result
+- `GET /api/assessments` — List all assessments
+
+**Key files:**
+- `src/db/index.ts` — SQLite setup with schema migrations
+- `src/lib/rules.ts` — Server-side rules engine (mirrors frontend logic)
+- `src/data/controls.ts` — Controls library (25 controls)
+- `src/routes/assessments.ts` — Assessment CRUD + evaluate endpoints
+- `src/tests/rules.test.ts` — 7 deterministic test cases (`pnpm test`)
 
 ## Key Commands
 
 - `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - `pnpm --filter @workspace/api-server run dev` — run API server locally
 - `pnpm --filter @workspace/eu-ai-checker run dev` — run the compliance checker app
+- `pnpm --filter @workspace/api-server run test` — run rules engine test cases
 
 See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.

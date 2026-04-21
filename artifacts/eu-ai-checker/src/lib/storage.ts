@@ -1,27 +1,65 @@
-import type { AssessmentAnswers } from "../types";
+import type { IntakeData, QuestionAnswer, EvaluationResult } from "../types";
 
-const STORAGE_KEY = "lexratio_eu_ai_assessment";
+const INTAKE_KEY = "ai_act_intake_v2";
+const ANSWERS_KEY = "ai_act_answers_v2";
+const RESULT_KEY = "ai_act_result_v2";
 
-export function saveAnswers(answers: AssessmentAnswers): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(answers));
-  } catch {
-  }
+export function saveIntake(data: IntakeData): void {
+  try { localStorage.setItem(INTAKE_KEY, JSON.stringify(data)); } catch { }
 }
 
-export function loadAnswers(): AssessmentAnswers | null {
+export function loadIntake(): IntakeData | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(INTAKE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as AssessmentAnswers;
-  } catch {
-    return null;
-  }
+    return JSON.parse(raw) as IntakeData;
+  } catch { return null; }
+}
+
+export function saveQAnswers(answers: QuestionAnswer[]): void {
+  try { localStorage.setItem(ANSWERS_KEY, JSON.stringify(answers)); } catch { }
+}
+
+export function loadQAnswers(): QuestionAnswer[] {
+  try {
+    const raw = localStorage.getItem(ANSWERS_KEY);
+    if (!raw) return [];
+    return JSON.parse(raw) as QuestionAnswer[];
+  } catch { return []; }
+}
+
+export function saveResult(result: EvaluationResult): void {
+  try { localStorage.setItem(RESULT_KEY, JSON.stringify(result)); } catch { }
+}
+
+export function loadResult(): EvaluationResult | null {
+  try {
+    const raw = localStorage.getItem(RESULT_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as EvaluationResult;
+  } catch { return null; }
+}
+
+export function clearAll(): void {
+  try {
+    localStorage.removeItem(INTAKE_KEY);
+    localStorage.removeItem(ANSWERS_KEY);
+    localStorage.removeItem(RESULT_KEY);
+  } catch { }
+}
+
+export function saveAnswers(data: unknown): void {
+  try { localStorage.setItem("ai_act_legacy", JSON.stringify(data)); } catch { }
+}
+
+export function loadAnswers(): Record<string, unknown> {
+  try {
+    const raw = localStorage.getItem("ai_act_legacy");
+    if (!raw) return {};
+    return JSON.parse(raw) as Record<string, unknown>;
+  } catch { return {}; }
 }
 
 export function clearAnswers(): void {
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-  }
+  try { localStorage.removeItem("ai_act_legacy"); } catch { }
 }

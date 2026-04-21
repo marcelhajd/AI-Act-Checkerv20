@@ -1,95 +1,94 @@
 import { useState, useEffect } from "react";
 import { WelcomeScreen } from "./components/WelcomeScreen";
-import { WizardScreen } from "./components/WizardScreen";
+import { IntakeScreen } from "./components/IntakeScreen";
+import { QuestionnaireScreen } from "./components/QuestionnaireScreen";
 import { ResultsScreen } from "./components/ResultsScreen";
-import { calculateResults } from "./lib/scoring";
-import { saveAnswers, loadAnswers, clearAnswers } from "./lib/storage";
-import type { AssessmentAnswers, AnswerValue, Screen } from "./types";
+import { evaluateAssessment } from "./lib/rules";
+import {
+  saveIntake,
+  loadIntake,
+  saveQAnswers,
+  loadQAnswers,
+  saveResult,
+  loadResult,
+  clearAll,
+} from "./lib/storage";
+import type { IntakeData, QuestionAnswer, EvaluationResult, Screen } from "./types";
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>("welcome");
-  const [currentModule, setCurrentModule] = useState(1);
-  const [answers, setAnswers] = useState<AssessmentAnswers>({});
+  const [intake, setIntake] = useState<IntakeData>({
+    company_name: "",
+    sector: "",
+    company_size: "",
+    geography: "",
+  });
+  const [answers, setAnswers] = useState<QuestionAnswer[]>([]);
+  const [result, setResult] = useState<EvaluationResult | null>(null);
 
   useEffect(() => {
-    const saved = loadAnswers();
-    if (saved && Object.keys(saved).length > 0) {
-      setAnswers(saved);
-    }
+    const savedIntake = loadIntake();
+    const savedAnswers = loadQAnswers();
+    const savedResult = loadResult();
+    if (savedIntake) setIntake(savedIntake);
+    if (savedAnswers.length > 0) setAnswers(savedAnswers);
+    if (savedResult) setResult(savedResult);
   }, []);
 
-  const handleAnswerChange = (
-    moduleId: number,
-    itemId: string,
-    value: AnswerValue
-  ) => {
-    setAnswers((prev) => {
-      const updated: AssessmentAnswers = {
-        ...prev,
-        [moduleId]: {
-          ...prev[moduleId],
-          [itemId]: value,
-        },
-      };
-      if (value === null) {
-        const modAnswers = { ...(updated[moduleId] || {}) };
-        delete modAnswers[itemId];
-        updated[moduleId] = modAnswers;
-      }
-      saveAnswers(updated);
-      return updated;
-    });
-  };
-
-  const handleNavigate = (moduleId: number) => {
-    if (moduleId < 1 || moduleId > 10) return;
-    setCurrentModule(moduleId);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
   const handleStart = () => {
-    setScreen("wizard");
-    setCurrentModule(1);
+    setScreen("intake");
     window.scrollTo({ top: 0 });
   };
 
-  const handleViewResults = () => {
+  const handleIntakeComplete = (data: IntakeData) => {
+    setIntake(data);
+    saveIntake(data);
+    setScreen("questionnaire");
+    window.scrollTo({ top: 0 });
+  };
+
+  const handleQuestionnaireComplete = (completedAnswers: QuestionAnswer[]) => {
+    setAnswers(completedAnswers);
+    saveQAnswers(completedAnswers);
+    const evalResult = evaluateAssessment(intake, completedAnswers);
+    setResult(evalResult);
+    saveResult(evalResult);
     setScreen("results");
     window.scrollTo({ top: 0 });
   };
 
   const handleRestart = () => {
-    clearAnswers();
-    setAnswers({});
-    setCurrentModule(1);
+    clearAll();
+    setIntake({ company_name: "", sector: "", company_size: "", geography: "" });
+    setAnswers([]);
+    setResult(null);
     setScreen("welcome");
     window.scrollTo({ top: 0 });
   };
 
-  const handleBackToWizard = () => {
-    setScreen("wizard");
+  const handleBackToQuestionnaire = () => {
+    setScreen("questionnaire");
     window.scrollTo({ top: 0 });
   };
-
-  const results = calculateResults(answers);
 
   return (
     <>
       {screen === "welcome" && <WelcomeScreen onStart={handleStart} />}
-      {screen === "wizard" && (
-        <WizardScreen
+      {screen === "intake" && (
+        <IntakeScreen intake={intake} onComplete={handleIntakeComplete} onBack={() => setScreen("welcome")} />
+      )}
+      {screen === "questionnaire" && (
+        <QuestionnaireScreen
           answers={answers}
-          currentModule={currentModule}
-          onAnswerChange={handleAnswerChange}
-          onNavigate={handleNavigate}
-          onViewResults={handleViewResults}
+          onComplete={handleQuestionnaireComplete}
+          onBack={() => setScreen("intake")}
         />
       )}
-      {screen === "results" && (
+      {screen === "results" && result && (
         <ResultsScreen
-          results={results}
+          result={result}
           onRestart={handleRestart}
-          onBackToWizard={handleBackToWizard}
+          onBackToQuestionnaire={handleBackToQuestionnaire}
         />
       )}
     </>

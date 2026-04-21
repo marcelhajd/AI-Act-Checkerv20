@@ -1,5 +1,4 @@
-import type { AssessmentResults } from "../types";
-import { getScoreBand } from "./scoring";
+import type { EvaluationResult } from "../types";
 
 declare global {
   interface Window {
@@ -26,20 +25,16 @@ interface JsPDFInstance {
 
 function loadJsPDF(): Promise<void> {
   return new Promise((resolve, reject) => {
-    if (window.jspdf) {
-      resolve();
-      return;
-    }
+    if (window.jspdf) { resolve(); return; }
     const script = document.createElement("script");
-    script.src =
-      "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+    script.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
     script.onload = () => resolve();
     script.onerror = () => reject(new Error("Failed to load jsPDF"));
     document.head.appendChild(script);
   });
 }
 
-export async function generatePDFReport(results: AssessmentResults): Promise<void> {
+export async function generatePDFReport(result: EvaluationResult): Promise<void> {
   await loadJsPDF();
 
   const { jsPDF } = window.jspdf;
@@ -51,17 +46,30 @@ export async function generatePDFReport(results: AssessmentResults): Promise<voi
   const contentWidth = pageWidth - margin * 2;
   let y = 0;
 
-  const NAVY = [13, 27, 42] as const;
-  const GOLD = [232, 168, 56] as const;
-  const WHITE = [255, 255, 255] as const;
-  const LIGHT_GREY = [244, 246, 248] as const;
-  const DARK_GREY = [80, 90, 105] as const;
+  const NAVY: [number, number, number] = [13, 27, 42];
+  const GOLD: [number, number, number] = [232, 168, 56];
+  const WHITE: [number, number, number] = [255, 255, 255];
+  const LIGHT_GREY: [number, number, number] = [244, 246, 248];
+  const DARK_GREY: [number, number, number] = [80, 90, 105];
+
+  const RISK_COLORS: Record<string, [number, number, number]> = {
+    prohibited: [220, 38, 38],
+    high: [245, 158, 11],
+    limited: [59, 130, 246],
+    minimal: [16, 185, 129],
+    unknown: [107, 114, 128],
+  };
+
+  const ROLE_COLORS: Record<string, [number, number, number]> = {
+    provider: [59, 130, 246],
+    deployer: [139, 92, 246],
+    importer: [6, 182, 212],
+    distributor: [16, 185, 129],
+    unknown: [107, 114, 128],
+  };
 
   function checkPage(needed = 15) {
-    if (y + needed > pageHeight - 20) {
-      doc.addPage();
-      y = 20;
-    }
+    if (y + needed > pageHeight - 20) { doc.addPage(); y = 20; }
   }
 
   function setNavy() { doc.setTextColor(...NAVY); }
@@ -71,7 +79,6 @@ export async function generatePDFReport(results: AssessmentResults): Promise<voi
 
   doc.setFillColor(...NAVY);
   doc.rect(0, 0, pageWidth, 50, "F");
-
   doc.setFillColor(...GOLD);
   doc.rect(0, 50, pageWidth, 2, "F");
 
@@ -87,219 +94,262 @@ export async function generatePDFReport(results: AssessmentResults): Promise<voi
   doc.setTextColor(200, 160, 60);
   doc.text("LEGAL INTELLIGENCE, ENGINEERED.", margin, 30);
 
-  doc.setFontSize(14);
+  doc.setFontSize(13);
   setWhite();
   doc.setFont("helvetica", "bold");
   doc.text("EU AI Act Compliance Assessment Report", margin, 43);
 
   doc.setFontSize(8);
   doc.setTextColor(180, 190, 200);
-  const dateStr = new Date().toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  const dateStr = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   const dateText = `Generated: ${dateStr}`;
   doc.text(dateText, pageWidth - margin - doc.getTextWidth(dateText), 43);
 
   y = 65;
 
-  const band = getScoreBand(results.overallScore);
-  const bandColors: Record<string, [number, number, number]> = {
-    "Critical": [220, 38, 38],
-    "Partial Compliance": [217, 119, 6],
-    "Strong Compliance": [5, 150, 105],
-  };
-  const bandRGB = bandColors[band.label] || [80, 90, 105];
-
-  doc.setFillColor(...LIGHT_GREY);
-  doc.rect(margin, y, contentWidth, 36, "F");
-  doc.setDrawColor(...(bandRGB));
-  doc.setLineWidth(0.5);
-  doc.rect(margin, y, contentWidth, 36, "S");
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(36);
-  doc.setTextColor(...bandRGB);
-  doc.text(`${results.overallScore}%`, margin + 8, y + 22);
-
-  doc.setFontSize(14);
-  doc.setFont("helvetica", "bold");
-  setNavy();
-  doc.text("Overall Compliance Score", margin + 45, y + 12);
-
-  doc.setFontSize(11);
-  doc.setTextColor(...bandRGB);
-  doc.setFont("helvetica", "bold");
-  doc.text(`${band.emoji} ${band.label}`, margin + 45, y + 22);
-
-  doc.setFontSize(8);
-  setGrey();
-  doc.setFont("helvetica", "normal");
-  doc.text(
-    "Score = (Yes × 1 + Partial × 0.5) / Total items × 100  |  EU Regulation 2024/1689",
-    margin + 45,
-    y + 31
-  );
-
-  y += 46;
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(13);
-  setNavy();
-  doc.text("Module Scores", margin, y);
-  y += 8;
-
-  doc.setFillColor(...NAVY);
-  doc.rect(margin, y, contentWidth, 7, "F");
-  doc.setFontSize(8);
-  setWhite();
-  doc.setFont("helvetica", "bold");
-  doc.text("Module", margin + 3, y + 4.5);
-  doc.text("Score", pageWidth - margin - 22, y + 4.5);
-  y += 7;
-
-  for (let i = 0; i < results.moduleScores.length; i++) {
-    const ms = results.moduleScores[i];
-    checkPage(12);
-
-    if (i % 2 === 0) {
-      doc.setFillColor(248, 249, 250);
-      doc.rect(margin, y, contentWidth, 10, "F");
-    }
-
-    const modBand = getScoreBand(ms.score);
-    const modRGB = bandColors[modBand.label] || [80, 90, 105];
-
-    doc.setFontSize(8.5);
-    setNavy();
-    doc.setFont("helvetica", "normal");
-    doc.text(`${ms.moduleId}. ${ms.moduleName}`, margin + 3, y + 6);
-
-    const barX = pageWidth - margin - 55;
-    const barW = 35;
-    const barH = 3.5;
-    const barY = y + 3.5;
-    doc.setFillColor(220, 220, 220);
-    doc.rect(barX, barY, barW, barH, "F");
-    doc.setFillColor(...modRGB);
-    doc.rect(barX, barY, (ms.score / 100) * barW, barH, "F");
-
-    doc.setFontSize(8);
+  if (result.intake.company_name) {
     doc.setFont("helvetica", "bold");
-    doc.setTextColor(...modRGB);
-    doc.text(`${ms.score}%`, pageWidth - margin - 15, y + 6.5);
-
-    y += 10;
+    doc.setFontSize(14);
+    setNavy();
+    doc.text(result.intake.company_name, margin, y);
+    y += 6;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    setGrey();
+    const sector = result.intake.sector.replace(/_/g, " ");
+    doc.text(`Sector: ${sector}  |  Size: ${result.intake.company_size}  |  Geography: ${result.intake.geography.replace(/_/g, " ")}`, margin, y);
+    y += 12;
   }
 
+  const riskColor = RISK_COLORS[result.risk_category] || DARK_GREY;
+  const roleColor = ROLE_COLORS[result.role] || DARK_GREY;
+
+  doc.setFillColor(...LIGHT_GREY);
+  doc.rect(margin, y, contentWidth, 40, "F");
+  doc.setDrawColor(...riskColor);
+  doc.setLineWidth(0.5);
+  doc.rect(margin, y, contentWidth, 40, "S");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9);
+  setNavy();
+  doc.text("ROLE", margin + 6, y + 9);
+  doc.setFontSize(16);
+  doc.setTextColor(...roleColor);
+  const roleLabel = result.role.charAt(0).toUpperCase() + result.role.slice(1);
+  doc.text(roleLabel, margin + 6, y + 20);
+
+  const halfW = contentWidth / 2;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9);
+  setNavy();
+  doc.text("RISK CATEGORY", margin + halfW + 6, y + 9);
+  doc.setFontSize(13);
+  doc.setTextColor(...riskColor);
+  const riskLabels: Record<string, string> = { prohibited: "Prohibited Candidate", high: "High Risk", limited: "Limited Risk", minimal: "Minimal Risk", unknown: "Undetermined" };
+  doc.text(riskLabels[result.risk_category] || result.risk_category, margin + halfW + 6, y + 20);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  setGrey();
+  doc.text(`Classification Confidence: ${result.confidence}%`, margin + 6, y + 32);
+  doc.text(`Rules Fired: ${result.triggered_rules.length}  |  Controls Applicable: ${result.applicable_controls.length}`, margin + halfW + 6, y + 32);
+
+  y += 50;
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(11);
+  setNavy();
+  doc.text("Readiness Scores", margin, y);
   y += 8;
 
-  if (results.gaps.length > 0) {
-    checkPage(20);
+  const scores = [
+    { label: "Implementation Readiness", value: result.readiness_scores.implementation_readiness_pct },
+    { label: "Evidence Completeness", value: result.readiness_scores.evidence_completeness_pct },
+    { label: "Ownership Coverage", value: result.readiness_scores.ownership_coverage_pct },
+  ];
+
+  for (const score of scores) {
+    checkPage(14);
+    const scoreColor: [number, number, number] = score.value >= 70 ? [16, 185, 129] : score.value >= 40 ? [245, 158, 11] : [220, 38, 38];
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    setNavy();
+    doc.text(score.label, margin, y + 5);
+
+    const barX = margin + 80;
+    const barW = contentWidth - 80 - 22;
+    const barH = 4;
+    const barY = y + 2;
+    doc.setFillColor(220, 220, 220);
+    doc.rect(barX, barY, barW, barH, "F");
+    doc.setFillColor(...scoreColor);
+    doc.rect(barX, barY, (score.value / 100) * barW, barH, "F");
 
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(13);
-    setNavy();
-    doc.text("Compliance Gaps", margin, y);
+    doc.setFontSize(8);
+    doc.setTextColor(...scoreColor);
+    doc.text(`${score.value}%`, pageWidth - margin - 12, y + 5.5);
 
+    y += 12;
+  }
+
+  y += 6;
+
+  checkPage(20);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(11);
+  setNavy();
+  doc.text("Rules Triggered", margin, y);
+  y += 8;
+
+  for (const rule of result.triggered_rules) {
+    checkPage(18);
+
+    doc.setFillColor(248, 249, 250);
+    doc.rect(margin, y, contentWidth, 14, "F");
+    doc.setDrawColor(220, 220, 225);
+    doc.setLineWidth(0.2);
+    doc.rect(margin, y, contentWidth, 14, "S");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.5);
+    const ruleIdColor: [number, number, number] = rule.rule_id.includes("P0") ? [220, 38, 38] : rule.rule_id.includes("H") ? [245, 158, 11] : rule.rule_id.includes("L") ? [59, 130, 246] : [16, 185, 129];
+    doc.setTextColor(...ruleIdColor);
+    doc.text(rule.rule_id, margin + 3, y + 5);
+    const ruleIdW = doc.getTextWidth(rule.rule_id) + 6;
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    setNavy();
+    const descLines = doc.splitTextToSize(rule.description, contentWidth - ruleIdW - 6);
+    doc.text(descLines[0] || "", margin + ruleIdW, y + 5);
+
+    doc.setFontSize(7.5);
+    setGrey();
+    const outcomeLines = doc.splitTextToSize(`→ ${rule.outcome}`, contentWidth - 6);
+    doc.text(outcomeLines[0] || "", margin + 3, y + 11);
+
+    y += 16;
+  }
+
+  y += 6;
+
+  const p1 = result.applicable_controls.filter((c) => c.priority === "P1");
+  if (p1.length > 0) {
+    checkPage(20);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    setNavy();
+    doc.text("Priority 1 Controls (Mandatory)", margin, y);
+    y += 3;
+
+    doc.setFillColor(...NAVY);
+    doc.rect(margin, y, contentWidth, 7, "F");
+    doc.setFontSize(8);
+    setWhite();
+    doc.setFont("helvetica", "bold");
+    doc.text("Control", margin + 3, y + 4.5);
+    doc.text("Status", pageWidth - margin - 28, y + 4.5);
+    y += 7;
+
+    for (let i = 0; i < p1.length; i++) {
+      const c = p1[i];
+      const gap = result.gaps.find((g) => g.control.control_id === c.control_id);
+      const status = gap?.status ?? "not_started";
+      const statusLabels = { implemented: "Done", partial: "Partial", not_started: "Not Started" };
+      const statusColors2: Record<string, [number, number, number]> = {
+        implemented: [16, 185, 129],
+        partial: [245, 158, 11],
+        not_started: [220, 38, 38],
+      };
+
+      checkPage(12);
+
+      if (i % 2 === 0) {
+        doc.setFillColor(248, 249, 250);
+        doc.rect(margin, y, contentWidth, 10, "F");
+      }
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.5);
+      setNavy();
+      doc.text(`${c.control_id}: ${c.title}`, margin + 3, y + 6);
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7.5);
+      doc.setTextColor(...(statusColors2[status] || DARK_GREY));
+      doc.text(statusLabels[status] || "Unknown", pageWidth - margin - 25, y + 6.5);
+
+      y += 10;
+    }
+    y += 8;
+  }
+
+  const topGaps = result.gaps.filter((g) => g.status !== "implemented").slice(0, 5);
+  if (topGaps.length > 0) {
+    checkPage(20);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    setNavy();
+    doc.text("Top Compliance Gaps", margin, y);
+    doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
     setGrey();
-    doc.setFont("helvetica", "normal");
-    doc.text(
-      `${results.gaps.length} items require attention (No or Partial responses)`,
-      margin,
-      y + 6
-    );
-    y += 14;
+    doc.text(`(${topGaps.length} priority items require attention)`, margin + doc.getTextWidth("Top Compliance Gaps") + 4, y);
+    y += 10;
 
-    let currentModuleId = -1;
+    for (const gap of topGaps) {
+      checkPage(20);
 
-    for (const gap of results.gaps) {
-      if (gap.moduleId !== currentModuleId) {
-        checkPage(14);
-        currentModuleId = gap.moduleId;
-
-        doc.setFillColor(...NAVY);
-        doc.rect(margin, y, contentWidth, 7, "F");
-        setWhite();
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(9);
-        doc.text(
-          `Module ${gap.moduleId}: ${gap.moduleName}`,
-          margin + 3,
-          y + 4.7
-        );
-        y += 7;
-      }
-
-      const isNo = gap.answer === "no";
-      const gapColor: [number, number, number] = isNo ? [220, 38, 38] : [217, 119, 6];
-      const badgeText = isNo ? "No" : "Partial";
-
-      checkPage(18);
+      const gapColor: [number, number, number] = gap.status === "partial" ? [245, 158, 11] : [220, 38, 38];
 
       doc.setFillColor(252, 252, 253);
-      doc.rect(margin, y, contentWidth, 14, "F");
+      doc.rect(margin, y, contentWidth, 16, "F");
       doc.setDrawColor(220, 220, 225);
       doc.setLineWidth(0.2);
-      doc.rect(margin, y, contentWidth, 14, "S");
-
+      doc.rect(margin, y, contentWidth, 16, "S");
       doc.setFillColor(...gapColor);
-      doc.rect(margin, y, 3, 14, "F");
+      doc.rect(margin, y, 3, 16, "F");
 
-      const badgeW = doc.getTextWidth(badgeText) + 4;
-      doc.setFillColor(...gapColor);
-      doc.rect(pageWidth - margin - badgeW - 3, y + 3.5, badgeW, 5, "F");
-      setWhite();
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(7);
-      doc.text(badgeText, pageWidth - margin - badgeW - 1, y + 7.2);
-
-      doc.setFontSize(8);
+      doc.setFontSize(8.5);
       setNavy();
+      doc.text(gap.control.title, margin + 6, y + 6);
+
       doc.setFont("helvetica", "normal");
-      const itemLines = doc.splitTextToSize(gap.itemText, contentWidth - badgeW - 18);
-      doc.text(itemLines[0] || gap.itemText, margin + 6, y + 5.5);
-      if (itemLines.length > 1) {
-        doc.text(itemLines[1], margin + 6, y + 10);
-      }
+      doc.setFontSize(7.5);
+      setGrey();
+      const descLines = doc.splitTextToSize(gap.control.description, contentWidth - 12);
+      doc.text(descLines[0] || "", margin + 6, y + 12);
 
       doc.setFontSize(6.5);
       setGold();
-      doc.text(gap.articleRef, margin + 6, y + 12);
+      doc.text(gap.control.legal_basis_stub, margin + 6, y + 14.5);
 
-      y += 16;
+      y += 18;
     }
+    y += 6;
   }
 
-  y += 12;
   checkPage(30);
-
   doc.setFillColor(...GOLD);
   doc.rect(margin, y, contentWidth, 26, "F");
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(12);
+  doc.setFontSize(11);
   setNavy();
   doc.text("Need expert help closing these compliance gaps?", margin + 6, y + 9);
 
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.text(
-    "Book a compliance consultation with LexRatio — lexratio.eu",
-    margin + 6,
-    y + 17
-  );
+  doc.setFontSize(8.5);
+  doc.text("Book a compliance consultation with LexRatio — lexratio.eu", margin + 6, y + 17);
 
   doc.setFont("helvetica", "italic");
-  doc.setFontSize(7.5);
+  doc.setFontSize(7);
   doc.setTextColor(60, 40, 0);
-  doc.text(
-    "This report is for informational purposes only and does not constitute legal advice.",
-    margin + 6,
-    y + 23
-  );
+  doc.text("This report is for informational compliance support only and does not constitute legal advice. EU Regulation 2024/1689.", margin + 6, y + 23);
 
-  doc.save(`LexRatio_AI_Act_Compliance_Report_${new Date().toISOString().split("T")[0]}.pdf`);
+  doc.save(`LexRatio_AI_Act_Compliance_${result.intake.company_name || "Report"}_${new Date().toISOString().split("T")[0]}.pdf`);
 }
