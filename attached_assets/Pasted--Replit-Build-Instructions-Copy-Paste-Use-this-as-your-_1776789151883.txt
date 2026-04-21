@@ -1,0 +1,111 @@
+# Replit Build Instructions (Copy/Paste)
+
+Use this as your initial prompt in Replit:
+
+---
+You are a senior full-stack engineer. Build an MVP web app called **AI Act Compliance Checker**.
+
+## Goal
+Create a working app where users answer guided questions about an AI use case and receive:
+1. likely AI Act role (provider/deployer/importer/distributor)
+2. likely risk category (minimal/limited/high/prohibited candidate)
+3. obligations checklist tailored by role+risk
+4. top compliance gaps based on missing controls
+5. downloadable report (PDF)
+
+## Stack (must use)
+- Backend: Python + FastAPI
+- Frontend: React + Vite + TypeScript
+- Database: SQLite with SQLModel (or SQLAlchemy)
+- PDF: reportlab (or WeasyPrint)
+- Styling: simple CSS or Tailwind (keep minimal)
+
+## Non-negotiable constraints
+- Keep it MVP/simple; no auth for v1.
+- No external paid APIs.
+- Use deterministic rule logic (no LLM dependency for decisions).
+- Every determination must include an **explanation trace** of rules fired.
+- Add disclaimer text: "Informational compliance support, not legal advice."
+
+## Core entities
+Create DB models:
+- Assessment(id, company_name, sector, company_size, geography, role_hint, use_case_summary, created_at)
+- Answer(id, assessment_id, question_id, value)
+- Result(id, assessment_id, role, risk_category, confidence, explanation_json, readiness_score, created_at)
+- Control(id, control_id, title, description, applies_roles, applies_risk_levels, priority)
+- Gap(id, assessment_id, control_id, status, evidence_available, owner_assigned)
+
+## Question flow
+Implement 15-20 adaptive questions covering:
+- sector/context (employment, education, law enforcement, critical infrastructure, etc.)
+- AI function (decision support vs automated decision)
+- role in value chain
+- model origin (in-house vs third-party API/vendor)
+- user impact and safeguards (human oversight, logging, transparency)
+
+## Rules engine
+Implement a pure function:
+`evaluate_assessment(answers) -> {role, risk_category, confidence, triggered_rules, checklist}`
+
+Rules should be explicit and editable in one file (`rules.py`), e.g.:
+- if employment/education/essential services + automated decision impact => candidate high-risk
+- if social scoring style pattern => prohibited candidate
+- if chatbot/deepfake-facing transparency use => limited-risk transparency obligations
+
+## Checklist/control library
+Seed a local JSON file with 20-30 controls. Each control has:
+- control_id
+- title
+- legal_basis_stub (text)
+- roles
+- risk_levels
+- required_evidence_examples
+- priority (P1/P2/P3)
+
+App should filter applicable controls by role+risk.
+
+## Scoring
+Compute simple readiness metrics from gap inputs:
+- implementation_readiness_pct
+- evidence_completeness_pct
+- ownership_coverage_pct
+
+Show these in UI and PDF.
+
+## API endpoints
+- `POST /assessments` create assessment
+- `POST /assessments/{id}/answers` save answers
+- `POST /assessments/{id}/evaluate` run rules engine
+- `GET /assessments/{id}/result` fetch result
+- `GET /assessments/{id}/report.pdf` download report
+
+## Frontend pages
+1. Landing page with CTA
+2. Multi-step questionnaire page
+3. Results page with:
+   - role + risk + confidence
+   - triggered rule explanations
+   - prioritized checklist
+   - top 5 gaps
+   - readiness scores
+   - download PDF button
+
+## Acceptance criteria
+- App runs with one command for backend and one for frontend.
+- User can complete full flow in <10 minutes.
+- PDF report includes timestamp, disclaimer, role/risk result, checklist, and scores.
+- At least 5 deterministic test cases for rules engine.
+- README includes setup + run instructions.
+
+## Deliverables
+1. full source code
+2. seeded sample data
+3. tests for rules engine
+4. README
+5. short "next steps" section for v2 (auth, benchmarking, team workspace)
+
+Start by scaffolding project structure, then implement backend, then frontend, then tests.
+---
+
+## Optional add-on prompt (after MVP works)
+"Now add a simple benchmark panel that compares current assessment scores to averages from saved local assessments grouped by sector and company size."
