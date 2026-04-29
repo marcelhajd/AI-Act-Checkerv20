@@ -1,0 +1,88 @@
+You are working on my project **AI-Act-Checker**.
+
+## Goal
+My checker input data is currently lost after refresh/restart. Implement full persistence so users can save data and reuse it later.
+
+## Required outcomes
+1. Add durable storage for checker sessions.
+2. Add API/service functions to save, load, list, and delete sessions.
+3. Connect the checker UI/form so data can be restored.
+4. Add basic tests for persistence round-trip.
+5. Keep changes small, readable, and production-safe.
+
+## Technical requirements
+- Use **SQLite** as the default storage backend.
+- Store full checker input payload as JSON plus metadata.
+- Use timestamps (`created_at`, `updated_at`) and a stable session id.
+- Support update/upsert behavior when saving existing sessions.
+- Validate payload before saving (required fields / schema checks).
+
+## Data model
+Create a table similar to:
+
+```sql
+CREATE TABLE IF NOT EXISTS checker_sessions (
+  id TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  payload_json TEXT NOT NULL,
+  schema_version INTEGER NOT NULL DEFAULT 1
+);
+```
+
+## Implementation tasks
+1. Create a persistence module/repository with functions like:
+   - `saveSession(session)`
+   - `loadSession(id)`
+   - `listSessions(limit, offset)`
+   - `deleteSession(id)`
+2. Add DB initialization/migration on startup.
+3. Integrate Save + Load into the checker flow:
+   - Save button (manual save)
+   - Optional autosave with debounce (1–2s)
+   - Load recent session on app start (or let user pick)
+4. Add error handling and user feedback:
+   - "Saved" / "Unsaved changes"
+   - Friendly errors for failed saves/loads
+5. Add tests:
+   - Save -> Load returns equivalent payload
+   - Upsert updates `updated_at`
+   - Delete removes session
+
+## Non-functional requirements
+- Keep code modular (separate persistence from UI).
+- Avoid breaking existing checker logic.
+- Add short README notes on how to run migrations/tests.
+
+## Deliverables
+- Code changes implementing persistence.
+- Any migration/setup files.
+- Updated README with usage.
+- Tests passing locally.
+- A short summary of architecture decisions.
+---
+
+## What else should be improved (beyond persistence)
+
+Ask Replit AI to also evaluate and improve these areas if needed:
+
+1. **Validation hardening**
+   - Centralize validation rules and return actionable error messages.
+2. **Data portability**
+   - Add export/import JSON for backup and transfer.
+3. **Versioned payloads**
+   - Include `schema_version` and migration logic for old saved sessions.
+4. **UX clarity**
+   - Show last-saved time and unsaved-changes indicator.
+5. **Reliability**
+   - Add transaction boundaries where multi-step writes exist.
+6. **Privacy/security**
+   - If data is sensitive, encrypt at rest and redact logs.
+7. **Observability**
+   - Add basic structured logs around persistence failures.
+8. **Performance**
+   - Add indexes if session listing/filtering grows.
+9. **Testing depth**
+   - Add edge cases (empty payload, invalid JSON, concurrent writes).
+10. **Maintenance**
+   - Add retention/cleanup policy for old sessions.

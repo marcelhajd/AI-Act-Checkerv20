@@ -65,7 +65,11 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - `src/lib/rules.ts` — Server-side rules engine (mirrors frontend logic)
 - `src/data/controls.ts` — Controls library (25 controls)
 - `src/routes/assessments.ts` — Assessment CRUD + evaluate endpoints
-- `src/tests/rules.test.ts` — 7 deterministic test cases (`pnpm test`)
+- `src/db/sessions.ts` — Session repository: saveSession, loadSession, listSessions, deleteSession, pruneOldSessions
+- `src/routes/sessions.ts` — Sessions REST endpoints (POST, PUT, GET, DELETE)
+- `src/tests/rules.test.ts` — 7 rules engine unit tests (`pnpm test`)
+- `src/tests/sessions.test.ts` — 28 persistence tests: round-trip, upsert, delete, validation, edge cases (`pnpm run test:sessions`)
+- `src/tests/evaluate.integration.test.ts` — 16 integration tests for evaluate→DB flow (`pnpm run test:integration`)
 
 ## Key Commands
 

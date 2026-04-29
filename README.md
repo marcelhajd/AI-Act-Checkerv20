@@ -20,8 +20,10 @@ A full-stack MVP web application for assessing AI system compliance with EU Regu
 - **3 readiness scores**: Implementation, Evidence Completeness, Ownership Coverage
 - **Triggered rules tab**: Shows exactly which rules fired and why
 - **PDF report** with branding, role/risk result, checklist, gaps, and disclaimer
-- **LocalStorage persistence** — resume assessment after page refresh
-- **REST API** for persistence via SQLite
+- **Session persistence** — autosave with 2s debounce + manual Save button; "Unsaved changes" indicator; load any past session
+- **Session management** — save, list, load, and delete named checker sessions
+- **LocalStorage fallback** — resume assessment after page refresh even without the API
+- **REST API** for full persistence via SQLite
 
 ## Quick Start
 
@@ -47,14 +49,39 @@ Runs at `http://localhost:8080/api/`
 
 ## API Endpoints
 
+### Assessments (evaluation pipeline)
+
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/api/healthz` | Health check |
 | `POST` | `/api/assessments` | Create new assessment (intake data) |
 | `POST` | `/api/assessments/:id/answers` | Save questionnaire answers |
-| `POST` | `/api/assessments/:id/evaluate` | Run rules engine, persist result |
-| `GET` | `/api/assessments/:id/result` | Fetch saved result |
-| `GET` | `/api/assessments` | List all assessments |
+| `POST` | `/api/assessments/:id/evaluate` | Run rules engine, persist result + gaps (atomic transaction) |
+| `GET` | `/api/assessments/:id/result` | Fetch saved result with `result_id`, `persisted_gaps`, `saved_at` |
+| `GET` | `/api/assessments` | List all assessments with latest result metadata |
+
+### Sessions (named saved states)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/api/sessions` | Create a new session from current intake + answers |
+| `PUT` | `/api/sessions/:id` | Update / upsert an existing session |
+| `GET` | `/api/sessions` | List sessions (sorted by `updated_at` DESC, supports `?limit=&offset=`) |
+| `GET` | `/api/sessions/:id` | Load a single session by ID |
+| `DELETE` | `/api/sessions/:id` | Delete a session |
+
+#### Session payload schema
+
+```json
+{
+  "company_name": "Acme AI",
+  "sector": "employment",
+  "company_size": "sme",
+  "geography": "eu_only",
+  "answers": [{ "question_id": "role_hint", "value": "deployer" }],
+  "label": "Optional display name"
+}
+```
 
 ### Example: Full evaluation flow
 
@@ -127,6 +154,39 @@ Tables:
 ## Disclaimer
 
 This tool provides informational compliance support only and does not constitute legal advice. For a comprehensive legal assessment, consult a qualified EU AI Act practitioner.
+
+---
+
+## Architecture Decisions
+
+### Why two persistence layers?
+
+| Layer | Purpose |
+|-------|---------|
+| `checker_sessions` table | Durable, named snapshots of intake + answers. Users can save, list, and restore any past state. Supports autosave (2s debounce) and manual save. |
+| `assessments` + `results` + `gaps` tables | Tracks the evaluation pipeline: a session enters the rules engine and the computed result (role, risk, readiness, gaps) is stored atomically. |
+
+The two layers are intentionally separate: a session can exist without a computed result (e.g. work-in-progress), and a result can be re-computed from a session at any time.
+
+### Session persistence design
+
+- **Schema version field** (`schema_version INT DEFAULT 1`) allows future payload migrations without breaking old sessions.
+- **Autosave** fires 2s after any intake or answer change, silently failing if the API is unreachable. The manual Save button always gives explicit feedback.
+- **Upsert strategy** (`PUT /sessions/:id`): `updated_at` is always bumped; `created_at` is immutable. A single row per session, no history stored at this tier.
+- **Retention policy** hook: `pruneOldSessions(keepLatest)` can be called on a schedule to cap unbounded growth.
+
+### Validation
+
+Server-side validation in `src/db/sessions.ts` checks required fields and answer shape before any write. Errors return HTTP 400 with a descriptive message. The client displays these inline.
+
+### Running all tests
+
+```bash
+cd artifacts/api-server
+pnpm test              # 7 rules engine unit tests
+pnpm run test:sessions # 28 persistence tests (save, load, upsert, delete, validation, edge cases)
+pnpm run test:integration  # 16 evaluate-to-DB integration tests (requires running server)
+```
 
 ---
 

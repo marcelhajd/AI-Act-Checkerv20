@@ -60,10 +60,21 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE(assessment_id, control_id)
   );
+
+  CREATE TABLE IF NOT EXISTS checker_sessions (
+    id TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    label TEXT NOT NULL DEFAULT '',
+    payload_json TEXT NOT NULL,
+    schema_version INTEGER NOT NULL DEFAULT 1
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_checker_sessions_updated ON checker_sessions(updated_at DESC);
 `);
 
-// Migrate existing results table: add saved_at / updated_at columns if missing.
-// SQLite ALTER TABLE requires a constant default (not a function call).
+// ── Post-schema migrations ───────────────────────────────────────────────────
+// SQLite ALTER TABLE requires a constant default (not a function call like datetime('now')).
 try {
   db.exec(`ALTER TABLE results ADD COLUMN saved_at TEXT DEFAULT ''`);
 } catch { /* column already exists */ }
