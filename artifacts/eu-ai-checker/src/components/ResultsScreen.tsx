@@ -415,7 +415,7 @@ export function ResultsScreen({
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
               <path d="M8 2v9M8 11l-3-3M8 11l3-3M3 13h10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            {generating ? "Generating PDF..." : "Download PDF Report"}
+            {generating ? "Generating PDF..." : "Download / View PDF Report"}
           </button>
           <a
             href="mailto:info@lexratio.eu"

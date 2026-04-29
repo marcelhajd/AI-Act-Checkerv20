@@ -355,15 +355,22 @@ export function generatePDFReport(result: EvaluationResult): void {
 
   const filename = `LexRatio_AI_Act_Compliance_${result.intake.company_name || "Report"}_${new Date().toISOString().split("T")[0]}.pdf`;
 
-  // Explicit blob download — more reliable than doc.save() across browsers
   const blob = doc.output("blob");
   const url = URL.createObjectURL(blob);
+
+  // Try direct download first
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
-  link.style.display = "none";
+  link.style.cssText = "position:fixed;top:-9999px;left:-9999px";
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+  // Open in new tab as a guaranteed fallback (browser PDF viewer → native Save)
+  setTimeout(() => {
+    window.open(url, "_blank", "noopener");
+    // Revoke after enough time for both paths to use it
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }, 200);
 }
