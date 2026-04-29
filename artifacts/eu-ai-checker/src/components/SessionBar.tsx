@@ -132,8 +132,9 @@ export function SessionBar({ intake, answers, sessionId, isDirty, onSessionSaved
 
         {showSessions && (
           <div
-            className="absolute right-0 mt-1 z-50 rounded-xl overflow-hidden"
+            className="absolute right-0 mt-1 rounded-xl overflow-hidden"
             style={{
+              zIndex: 9999,
               background: "#0D1B2A",
               border: "1px solid rgba(255,255,255,0.12)",
               minWidth: 280,
