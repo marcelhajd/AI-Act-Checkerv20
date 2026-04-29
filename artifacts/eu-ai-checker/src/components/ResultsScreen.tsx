@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toast } from "sonner";
 import type { EvaluationResult, AIRole, RiskCategory, GapControl } from "../types";
 import { generatePDFReport } from "../lib/pdfExport";
 import { Logo } from "./Logo";
@@ -77,8 +78,13 @@ export function ResultsScreen({
     setGenerating(true);
     try {
       await generatePDFReport(result);
+      toast.success("PDF downloaded", { duration: 3000 });
     } catch (e) {
-      console.error(e);
+      console.error("PDF generation failed:", e);
+      toast.error("PDF download failed", {
+        description: e instanceof Error ? e.message : "An unexpected error occurred.",
+        duration: 6000,
+      });
     } finally {
       setGenerating(false);
     }

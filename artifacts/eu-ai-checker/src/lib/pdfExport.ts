@@ -1,43 +1,7 @@
+import jsPDF from "jspdf";
 import type { EvaluationResult } from "../types";
 
-declare global {
-  interface Window {
-    jspdf: { jsPDF: new (...args: unknown[]) => JsPDFInstance };
-  }
-}
-
-interface JsPDFInstance {
-  setFont: (font: string, style?: string) => void;
-  setFontSize: (size: number) => void;
-  setTextColor: (r: number, g?: number, b?: number) => void;
-  setFillColor: (r: number, g?: number, b?: number) => void;
-  setDrawColor: (r: number, g?: number, b?: number) => void;
-  setLineWidth: (w: number) => void;
-  text: (text: string | string[], x: number, y: number, options?: Record<string, unknown>) => void;
-  rect: (x: number, y: number, w: number, h: number, style?: string) => void;
-  line: (x1: number, y1: number, x2: number, y2: number) => void;
-  addPage: () => void;
-  save: (filename: string) => void;
-  internal: { pageSize: { getWidth: () => number; getHeight: () => number } };
-  splitTextToSize: (text: string, maxWidth: number) => string[];
-  getTextWidth: (text: string) => number;
-}
-
-function loadJsPDF(): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (window.jspdf) { resolve(); return; }
-    const script = document.createElement("script");
-    script.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error("Failed to load jsPDF"));
-    document.head.appendChild(script);
-  });
-}
-
 export async function generatePDFReport(result: EvaluationResult): Promise<void> {
-  await loadJsPDF();
-
-  const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
 
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -77,6 +41,7 @@ export async function generatePDFReport(result: EvaluationResult): Promise<void>
   function setGrey() { doc.setTextColor(...DARK_GREY); }
   function setWhite() { doc.setTextColor(...WHITE); }
 
+  // ── Header ─────────────────────────────────────────────────────────────────
   doc.setFillColor(...NAVY);
   doc.rect(0, 0, pageWidth, 50, "F");
   doc.setFillColor(...GOLD);
@@ -107,6 +72,7 @@ export async function generatePDFReport(result: EvaluationResult): Promise<void>
 
   y = 65;
 
+  // ── Company info ────────────────────────────────────────────────────────────
   if (result.intake.company_name) {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(14);
@@ -117,12 +83,16 @@ export async function generatePDFReport(result: EvaluationResult): Promise<void>
     doc.setFontSize(9);
     setGrey();
     const sector = result.intake.sector.replace(/_/g, " ");
-    doc.text(`Sector: ${sector}  |  Size: ${result.intake.company_size}  |  Geography: ${result.intake.geography.replace(/_/g, " ")}`, margin, y);
+    doc.text(
+      `Sector: ${sector}  |  Size: ${result.intake.company_size}  |  Geography: ${result.intake.geography.replace(/_/g, " ")}`,
+      margin, y
+    );
     y += 12;
   }
 
-  const riskColor = RISK_COLORS[result.risk_category] || DARK_GREY;
-  const roleColor = ROLE_COLORS[result.role] || DARK_GREY;
+  // ── Role / Risk card ────────────────────────────────────────────────────────
+  const riskColor = RISK_COLORS[result.risk_category] ?? DARK_GREY;
+  const roleColor = ROLE_COLORS[result.role] ?? DARK_GREY;
 
   doc.setFillColor(...LIGHT_GREY);
   doc.rect(margin, y, contentWidth, 40, "F");
@@ -146,17 +116,27 @@ export async function generatePDFReport(result: EvaluationResult): Promise<void>
   doc.text("RISK CATEGORY", margin + halfW + 6, y + 9);
   doc.setFontSize(13);
   doc.setTextColor(...riskColor);
-  const riskLabels: Record<string, string> = { prohibited: "Prohibited Candidate", high: "High Risk", limited: "Limited Risk", minimal: "Minimal Risk", unknown: "Undetermined" };
+  const riskLabels: Record<string, string> = {
+    prohibited: "Prohibited Candidate",
+    high: "High Risk",
+    limited: "Limited Risk",
+    minimal: "Minimal Risk",
+    unknown: "Undetermined",
+  };
   doc.text(riskLabels[result.risk_category] || result.risk_category, margin + halfW + 6, y + 20);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
   setGrey();
   doc.text(`Classification Confidence: ${result.confidence}%`, margin + 6, y + 32);
-  doc.text(`Rules Fired: ${result.triggered_rules.length}  |  Controls Applicable: ${result.applicable_controls.length}`, margin + halfW + 6, y + 32);
+  doc.text(
+    `Rules Fired: ${result.triggered_rules.length}  |  Controls Applicable: ${result.applicable_controls.length}`,
+    margin + halfW + 6, y + 32
+  );
 
   y += 50;
 
+  // ── Readiness scores ────────────────────────────────────────────────────────
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
   setNavy();
@@ -171,7 +151,8 @@ export async function generatePDFReport(result: EvaluationResult): Promise<void>
 
   for (const score of scores) {
     checkPage(14);
-    const scoreColor: [number, number, number] = score.value >= 70 ? [16, 185, 129] : score.value >= 40 ? [245, 158, 11] : [220, 38, 38];
+    const scoreColor: [number, number, number] =
+      score.value >= 70 ? [16, 185, 129] : score.value >= 40 ? [245, 158, 11] : [220, 38, 38];
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8.5);
@@ -197,6 +178,7 @@ export async function generatePDFReport(result: EvaluationResult): Promise<void>
 
   y += 6;
 
+  // ── Triggered rules ─────────────────────────────────────────────────────────
   checkPage(20);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
@@ -215,7 +197,13 @@ export async function generatePDFReport(result: EvaluationResult): Promise<void>
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.5);
-    const ruleIdColor: [number, number, number] = rule.rule_id.includes("P0") ? [220, 38, 38] : rule.rule_id.includes("H") ? [245, 158, 11] : rule.rule_id.includes("L") ? [59, 130, 246] : [16, 185, 129];
+    const ruleIdColor: [number, number, number] = rule.rule_id.includes("P0")
+      ? [220, 38, 38]
+      : rule.rule_id.includes("H")
+      ? [245, 158, 11]
+      : rule.rule_id.includes("L")
+      ? [59, 130, 246]
+      : [16, 185, 129];
     doc.setTextColor(...ruleIdColor);
     doc.text(rule.rule_id, margin + 3, y + 5);
     const ruleIdW = doc.getTextWidth(rule.rule_id) + 6;
@@ -236,6 +224,7 @@ export async function generatePDFReport(result: EvaluationResult): Promise<void>
 
   y += 6;
 
+  // ── P1 controls table ───────────────────────────────────────────────────────
   const p1 = result.applicable_controls.filter((c) => c.priority === "P1");
   if (p1.length > 0) {
     checkPage(20);
@@ -258,8 +247,12 @@ export async function generatePDFReport(result: EvaluationResult): Promise<void>
       const c = p1[i];
       const gap = result.gaps.find((g) => g.control.control_id === c.control_id);
       const status = gap?.status ?? "not_started";
-      const statusLabels = { implemented: "Done", partial: "Partial", not_started: "Not Started" };
-      const statusColors2: Record<string, [number, number, number]> = {
+      const statusLabels: Record<string, string> = {
+        implemented: "Done",
+        partial: "Partial",
+        not_started: "Not Started",
+      };
+      const statusColors: Record<string, [number, number, number]> = {
         implemented: [16, 185, 129],
         partial: [245, 158, 11],
         not_started: [220, 38, 38],
@@ -279,7 +272,7 @@ export async function generatePDFReport(result: EvaluationResult): Promise<void>
 
       doc.setFont("helvetica", "bold");
       doc.setFontSize(7.5);
-      doc.setTextColor(...(statusColors2[status] || DARK_GREY));
+      doc.setTextColor(...(statusColors[status] ?? DARK_GREY));
       doc.text(statusLabels[status] || "Unknown", pageWidth - margin - 25, y + 6.5);
 
       y += 10;
@@ -287,6 +280,7 @@ export async function generatePDFReport(result: EvaluationResult): Promise<void>
     y += 8;
   }
 
+  // ── Top gaps ────────────────────────────────────────────────────────────────
   const topGaps = result.gaps.filter((g) => g.status !== "implemented").slice(0, 5);
   if (topGaps.length > 0) {
     checkPage(20);
@@ -297,13 +291,17 @@ export async function generatePDFReport(result: EvaluationResult): Promise<void>
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
     setGrey();
-    doc.text(`(${topGaps.length} priority items require attention)`, margin + doc.getTextWidth("Top Compliance Gaps") + 4, y);
+    doc.text(
+      `(${topGaps.length} priority items require attention)`,
+      margin + doc.getTextWidth("Top Compliance Gaps") + 4, y
+    );
     y += 10;
 
     for (const gap of topGaps) {
       checkPage(20);
 
-      const gapColor: [number, number, number] = gap.status === "partial" ? [245, 158, 11] : [220, 38, 38];
+      const gapColor: [number, number, number] =
+        gap.status === "partial" ? [245, 158, 11] : [220, 38, 38];
 
       doc.setFillColor(252, 252, 253);
       doc.rect(margin, y, contentWidth, 16, "F");
@@ -333,6 +331,7 @@ export async function generatePDFReport(result: EvaluationResult): Promise<void>
     y += 6;
   }
 
+  // ── CTA footer ──────────────────────────────────────────────────────────────
   checkPage(30);
   doc.setFillColor(...GOLD);
   doc.rect(margin, y, contentWidth, 26, "F");
@@ -349,7 +348,11 @@ export async function generatePDFReport(result: EvaluationResult): Promise<void>
   doc.setFont("helvetica", "italic");
   doc.setFontSize(7);
   doc.setTextColor(60, 40, 0);
-  doc.text("This report is for informational compliance support only and does not constitute legal advice. EU Regulation 2024/1689.", margin + 6, y + 23);
+  doc.text(
+    "This report is for informational compliance support only and does not constitute legal advice. EU Regulation 2024/1689.",
+    margin + 6, y + 23
+  );
 
-  doc.save(`LexRatio_AI_Act_Compliance_${result.intake.company_name || "Report"}_${new Date().toISOString().split("T")[0]}.pdf`);
+  const filename = `LexRatio_AI_Act_Compliance_${result.intake.company_name || "Report"}_${new Date().toISOString().split("T")[0]}.pdf`;
+  doc.save(filename);
 }
