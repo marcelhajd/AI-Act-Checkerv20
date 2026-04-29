@@ -1,7 +1,7 @@
 import jsPDF from "jspdf";
 import type { EvaluationResult } from "../types";
 
-export async function generatePDFReport(result: EvaluationResult): Promise<void> {
+export function generatePDFReport(result: EvaluationResult): void {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
 
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -354,5 +354,16 @@ export async function generatePDFReport(result: EvaluationResult): Promise<void>
   );
 
   const filename = `LexRatio_AI_Act_Compliance_${result.intake.company_name || "Report"}_${new Date().toISOString().split("T")[0]}.pdf`;
-  doc.save(filename);
+
+  // Explicit blob download — more reliable than doc.save() across browsers
+  const blob = doc.output("blob");
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

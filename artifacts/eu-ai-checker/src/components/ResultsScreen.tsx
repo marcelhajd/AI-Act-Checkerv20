@@ -74,10 +74,10 @@ export function ResultsScreen({
   const gapItems = result.gaps.filter((g) => g.status !== "implemented");
   const topGaps = gapItems.slice(0, 5);
 
-  const handleDownloadPDF = async () => {
+  const handleDownloadPDF = () => {
     setGenerating(true);
     try {
-      await generatePDFReport(result);
+      generatePDFReport(result);
       toast.success("PDF downloaded", { duration: 3000 });
     } catch (e) {
       console.error("PDF generation failed:", e);
