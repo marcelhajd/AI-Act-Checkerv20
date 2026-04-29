@@ -71,6 +71,15 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS idx_checker_sessions_updated ON checker_sessions(updated_at DESC);
+
+  CREATE TABLE IF NOT EXISTS user_answers (
+    id TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    answers_json TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_user_answers_updated ON user_answers(updated_at DESC);
 `);
 
 // ── Post-schema migrations ───────────────────────────────────────────────────

@@ -9,6 +9,13 @@ import { evaluateAssessment as evaluateLocal } from "./lib/rules";
 import * as api from "./lib/api";
 import { buildPayload, upsertSession, createSession, type CheckerSession } from "./lib/sessions";
 import {
+  apiSaveAnswers,
+  apiLoadAnswers,
+  loadUAId,
+  storeUAId,
+  type SavedAnswersPayload,
+} from "./lib/userAnswers";
+import {
   saveIntake,
   loadIntake,
   saveQAnswers,
@@ -33,6 +40,11 @@ function storeSessionId(id: string | null): void {
   } catch { }
 }
 
+interface PreviousSave {
+  companyName: string;
+  updatedAt: string;
+}
+
 export default function App() {
   const [screen, setScreen] = useState<Screen>("welcome");
   const [intake, setIntake] = useState<IntakeData>({
@@ -52,6 +64,9 @@ export default function App() {
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isFirstMount = useRef(true);
 
+  // user_answers previous-save state (shown on WelcomeScreen)
+  const [previousSave, setPreviousSave] = useState<PreviousSave | null>(null);
+
   // Restore from localStorage on mount
   useEffect(() => {
     const savedIntake = loadIntake();
@@ -64,6 +79,21 @@ export default function App() {
     if (savedResult) setResult(savedResult);
     if (savedAssessmentId) setAssessmentId(savedAssessmentId);
     if (savedSessionId) setSessionId(savedSessionId);
+
+    // Load previous user_answers record for the resume banner
+    const uaId = loadUAId();
+    if (uaId) {
+      apiLoadAnswers(uaId).then((record) => {
+        if (!record) return;
+        const payload = record.answers as SavedAnswersPayload;
+        if (payload?.intake?.company_name) {
+          setPreviousSave({
+            companyName: payload.intake.company_name,
+            updatedAt: record.updated_at,
+          });
+        }
+      }).catch(() => { /* silently ignore if API unavailable */ });
+    }
   }, []);
 
   // Autosave with 2s debounce whenever intake or answers change (after first mount)
@@ -98,6 +128,33 @@ export default function App() {
     window.scrollTo({ top: 0 });
   };
 
+  // Resume previous user_answers — loads intake + answers and jumps to intake screen
+  const handleResume = useCallback(() => {
+    const uaId = loadUAId();
+    if (!uaId) return;
+    apiLoadAnswers(uaId).then((record) => {
+      if (!record) return;
+      const payload = record.answers as SavedAnswersPayload;
+      if (!payload?.intake) return;
+      const newIntake: IntakeData = {
+        company_name: payload.intake.company_name ?? "",
+        sector: payload.intake.sector ?? "",
+        company_size: payload.intake.company_size ?? "",
+        geography: payload.intake.geography ?? "",
+      };
+      setIntake(newIntake);
+      setAnswers(payload.answers ?? []);
+      saveIntake(newIntake);
+      saveQAnswers(payload.answers ?? []);
+      setPreviousSave(null);
+      setScreen("intake");
+      window.scrollTo({ top: 0 });
+      toast.success(`Resumed: ${newIntake.company_name || "previous assessment"}`, { duration: 3000 });
+    }).catch(() => {
+      toast.error("Could not load previous answers — the API may be unavailable.");
+    });
+  }, []);
+
   const handleIntakeComplete = useCallback(async (data: IntakeData) => {
     setIntake(data);
     saveIntake(data);
@@ -118,6 +175,28 @@ export default function App() {
     setResult(localResult);
     saveResult(localResult);
     setIsSubmitting(true);
+
+    // Persist to user_answers table (fire-and-forget)
+    const uaPayload: SavedAnswersPayload = { intake, answers: completedAnswers };
+    const existingUaId = loadUAId();
+    if (existingUaId) {
+      apiSaveAnswers(existingUaId, uaPayload).then((rec) => {
+        setPreviousSave({ companyName: intake.company_name, updatedAt: rec.updated_at });
+      }).catch(() => { });
+    } else {
+      // generate a new UUID via the POST endpoint
+      fetch("/api/user-answers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ answers: uaPayload }),
+      })
+        .then((r) => r.ok ? r.json() as Promise<{ id: string; updated_at: string }> : Promise.reject())
+        .then((rec) => {
+          storeUAId(rec.id);
+          setPreviousSave({ companyName: intake.company_name, updatedAt: rec.updated_at });
+        })
+        .catch(() => { });
+    }
 
     try {
       let currentId = assessmentId;
@@ -151,12 +230,14 @@ export default function App() {
   const handleRestart = () => {
     clearAll();
     storeSessionId(null);
+    storeUAId(null);
     setIntake({ company_name: "", sector: "", company_size: "", geography: "" });
     setAnswers([]);
     setResult(null);
     setAssessmentId(null);
     setSessionId(null);
     setIsDirty(false);
+    setPreviousSave(null);
     setScreen("welcome");
     window.scrollTo({ top: 0 });
   };
@@ -193,7 +274,13 @@ export default function App() {
 
   return (
     <>
-      {screen === "welcome" && <WelcomeScreen onStart={handleStart} />}
+      {screen === "welcome" && (
+        <WelcomeScreen
+          onStart={handleStart}
+          previousSave={previousSave}
+          onResume={handleResume}
+        />
+      )}
       {screen === "intake" && (
         <IntakeScreen intake={intake} onComplete={handleIntakeComplete} onBack={() => setScreen("welcome")} />
       )}

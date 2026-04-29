@@ -1,11 +1,28 @@
 import { Logo } from "./Logo";
 import { Footer } from "./Footer";
 
-interface WelcomeScreenProps {
-  onStart: () => void;
+interface PreviousSave {
+  companyName: string;
+  updatedAt: string;
 }
 
-export function WelcomeScreen({ onStart }: WelcomeScreenProps) {
+interface WelcomeScreenProps {
+  onStart: () => void;
+  previousSave?: PreviousSave | null;
+  onResume?: () => void;
+}
+
+function relativeTime(isoString: string): string {
+  const diff = Date.now() - new Date(isoString).getTime();
+  const mins = Math.floor(diff / 60_000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  return `${Math.floor(hrs / 24)}d ago`;
+}
+
+export function WelcomeScreen({ onStart, previousSave, onResume }: WelcomeScreenProps) {
   return (
     <div
       className="min-h-screen flex flex-col"
@@ -93,6 +110,57 @@ export function WelcomeScreen({ onStart }: WelcomeScreenProps) {
               </svg>
             </button>
           </div>
+
+          {previousSave && onResume && (
+            <div
+              className="w-full rounded-2xl px-6 py-5 flex items-center justify-between gap-4"
+              style={{
+                background: "rgba(255,255,255,0.03)",
+                border: "1px solid rgba(255,255,255,0.08)",
+              }}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className="w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center"
+                  style={{ background: "rgba(232,168,56,0.15)" }}
+                >
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <path
+                      d="M2 4h12M2 8h8M2 12h5"
+                      stroke="#E8A838"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </div>
+                <div className="min-w-0">
+                  <p
+                    className="text-sm font-sans font-medium truncate"
+                    style={{ color: "rgba(255,255,255,0.9)" }}
+                  >
+                    {previousSave.companyName || "Previous assessment"}
+                  </p>
+                  <p
+                    className="text-xs font-sans"
+                    style={{ color: "rgba(255,255,255,0.4)" }}
+                  >
+                    Saved {relativeTime(previousSave.updatedAt)}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={onResume}
+                className="flex-shrink-0 px-4 py-2 rounded-lg text-sm font-sans font-semibold transition-all duration-150 hover:scale-105 active:scale-100"
+                style={{
+                  background: "rgba(232,168,56,0.15)",
+                  color: "#E8A838",
+                  border: "1px solid rgba(232,168,56,0.3)",
+                }}
+              >
+                Resume
+              </button>
+            </div>
+          )}
 
           <p
             className="text-xs font-sans text-center max-w-lg"
