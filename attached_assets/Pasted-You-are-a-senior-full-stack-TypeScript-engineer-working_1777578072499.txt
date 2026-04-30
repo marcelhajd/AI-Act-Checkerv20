@@ -1,0 +1,268 @@
+You are a senior full-stack TypeScript engineer working in this existing Replit codebase.
+Your job is to improve reliability, persistence, and reporting quality for an AI Act Compliance Checker.
+
+CRITICAL PRIORITY (MUST):
+All user-entered data must be stored persistently in SQLite and recoverable after server restart.
+No in-memory-only persistence for user-entered data.
+Do not break existing functionality.
+
+====================================================
+PROJECT CONTEXT
+====================================================
+- Frontend: React + TypeScript
+- Backend: Express + TypeScript
+- DB: SQLite (better-sqlite3)
+- PDF: jsPDF (or current existing PDF library)
+- App purpose: AI Act compliance checker with intake, questionnaire, evaluation result, controls/gaps, sessions, and PDF export.
+
+====================================================
+IMPLEMENTATION STRATEGY
+====================================================
+Work incrementally and preserve current architecture.
+Do NOT perform a broad rewrite.
+Prefer minimal, high-impact edits in existing files.
+
+====================================================
+FUNCTIONAL REQUIREMENTS
+====================================================
+
+1) Persist ALL user input
+- Persist intake data:
+  - company_name
+  - sector
+  - company_size
+  - geography
+- Persist questionnaire answers:
+  - question_id
+  - value
+- Persist session metadata:
+  - label/name
+  - created_at
+  - updated_at
+  - schema_version
+
+2) Persist ALL computed outputs
+- role
+- risk_category
+- confidence
+- triggered_rules (JSON)
+- applicable_controls (JSON)
+- gaps (or normalized gaps table)
+- readiness_scores (JSON or columns)
+- explanation_summary
+- saved_at timestamp
+
+3) Ensure data survives restarts
+- All above must be stored in SQLite tables.
+- No volatile-only state for source-of-truth user data.
+
+====================================================
+API REQUIREMENTS
+====================================================
+
+A) Session endpoints (DB-backed)
+- POST /api/sessions
+- PUT /api/sessions/:id        (upsert semantics)
+- GET /api/sessions            (supports limit/offset, sort by updated_at DESC)
+- GET /api/sessions/:id
+- DELETE /api/sessions/:id
+
+B) Assessment/evaluation endpoints
+- POST /api/assessments
+- POST /api/assessments/:id/answers
+- POST /api/assessments/:id/evaluate
+- GET /api/assessments/:id/result
+- GET /api/assessments
+
+C) Evaluate must be atomic
+- /evaluate must write result (+ gaps) in a transaction.
+- If anything fails, rollback all writes.
+
+D) Idempotency/no duplicates
+- Repeated evaluate calls for the same assessment must not create duplicate result rows.
+- Use upsert/replace strategy keyed appropriately.
+
+====================================================
+VALIDATION + ERROR HANDLING
+====================================================
+- Validate server-side before DB writes.
+- Return HTTP 400 with clear messages for invalid payloads.
+- Keep error shape consistent, e.g.:
+  { "message": "...", "details": [...] } (or existing equivalent)
+- Add centralized Express error middleware.
+- Add JSON 404 handler for unknown /api routes.
+
+====================================================
+SECURITY + OPERATIONAL HARDENING (LIGHTWEIGHT)
+====================================================
+- Add explicit request size limits:
+  express.json({ limit: "1mb" })
+  express.urlencoded({ extended: true, limit: "1mb" })
+- CORS:
+  - Use env-configurable CORS_ORIGINS for production.
+  - Keep developer-friendly fallback for local use.
+- PORT validation:
+  - required
+  - integer
+  - range 1..65535
+- Graceful shutdown:
+  - handle SIGINT and SIGTERM
+  - close HTTP server cleanly
+- Keep logging with pino-http; avoid logging sensitive payload details.
+
+====================================================
+DATABASE REQUIREMENTS
+====================================================
+- Use/create tables for:
+  - assessments
+  - answers
+  - results
+  - gaps (if separate)
+  - checker_sessions
+- Add necessary indexes for lookup/list performance.
+- Use foreign keys and cascades where appropriate.
+- Preserve backward compatibility where possible.
+- If schema changes required, add minimal migration path.
+
+====================================================
+FRONTEND PERSISTENCE BEHAVIOR (IF APPLICABLE)
+====================================================
+- Autosave remains supported (debounced).
+- Manual save provides explicit success/error feedback.
+- Loading a saved session restores intake + answers.
+- LocalStorage can remain fallback only; DB/API is primary persistence.
+
+====================================================
+PDF REPORT QUALITY IMPROVEMENTS (REQUIRED)
+====================================================
+The final generated PDF is currently visually weak and poorly structured.
+Improve PDF output quality while keeping existing data fields/content.
+
+Goals:
+- Professional, clean layout suitable for compliance reporting.
+- Better spacing, hierarchy, typography, and pagination.
+- No clipped text, overlap, or unreadable sections.
+- Deterministic output (no randomness).
+
+Required PDF structure:
+1) Cover/Header
+   - Report title: "EU AI Act Compliance Assessment"
+   - Company name
+   - Assessment date/time
+   - Session/Assessment ID
+   - Optional logo/brand area (if available)
+
+2) Executive Summary (first page)
+   - Role classification
+   - Risk category
+   - Confidence score
+   - 3 readiness scores in a compact, aligned block
+   - Short disclaimer
+
+3) Triggered Rules
+   - Table/list with:
+     - Rule ID
+     - Description
+     - Article reference
+     - Outcome
+   - Ensure long text wraps properly and adds page breaks when needed.
+
+4) Applicable Controls Checklist
+   - Group by priority (P1, P2, P3) with clear section headers.
+   - For each control: ID, title, legal basis, status.
+
+5) Gap Analysis
+   - Clear table with:
+     - Control ID
+     - Gap status
+     - Evidence available (Yes/No)
+     - Owner assigned (Yes/No)
+   - Highlight critical gaps visually (subtle color/bold markers).
+
+6) Footer on every page
+   - Page X of Y
+   - Generation timestamp
+   - "Informational only, not legal advice"
+
+Visual/layout requirements:
+- Use consistent margins and baseline spacing.
+- Define reusable style constants (font sizes, line heights, colors, section spacing).
+- Use consistent heading levels (H1/H2/H3 visual hierarchy).
+- Ensure table headers repeat on page breaks when possible.
+- Implement robust text wrapping helper and page-break helper.
+- Avoid dense walls of text; use bullets/blocks where useful.
+
+Technical requirements:
+- Refactor PDF generation into small helpers:
+  - addHeader()
+  - addFooter()
+  - addSectionTitle()
+  - addKeyValueBlock()
+  - addTableWithPagination()
+  - ensurePageSpace(requiredHeight)
+- Keep jsPDF (or existing PDF library) unless absolutely necessary.
+- Do not break existing PDF export flow or data mapping.
+- Keep generation deterministic and fast.
+
+====================================================
+TESTING REQUIREMENTS
+====================================================
+Add/update tests with minimal extra complexity:
+
+1) Unit/logic:
+- Existing rules engine tests continue passing.
+
+2) Session persistence tests:
+- create, load, update, delete
+- validation failures return 400
+- updated_at changes on update; created_at does not
+
+3) Integration tests:
+- full evaluate flow persists result
+- GET /result returns persisted DB values
+- repeated evaluate calls produce exactly one result row per assessment
+- list endpoints return expected metadata
+
+4) Reliability checks:
+- server starts with valid PORT
+- invalid PORT fails fast with clear error
+
+Do not add heavy test frameworks if current setup already works.
+
+====================================================
+CONSTRAINTS
+====================================================
+- Keep TypeScript strict and compile cleanly.
+- Keep existing API contracts unless absolutely necessary.
+- Avoid broad refactors and avoid new heavy dependencies.
+- No unnecessary file churn.
+- Do not remove existing features.
+
+====================================================
+DELIVERABLE FORMAT
+====================================================
+At the end, provide:
+
+1) Summary of what was changed
+2) Exact files modified
+3) DB schema/migration changes
+4) Endpoint behavior changes (if any)
+5) Commands run:
+   - pnpm install
+   - pnpm run build
+   - pnpm test
+   - pnpm run test:sessions
+   - pnpm run test:integration
+6) Test results (pass/fail with reason)
+7) Any follow-up TODOs (short list only)
+
+====================================================
+SUCCESS CRITERIA (MUST PASS)
+====================================================
+- User-entered data is persisted in SQLite and recoverable after restart.
+- Evaluate results are persisted atomically.
+- No duplicate results on repeated evaluate.
+- Validation + errors are robust and consistent.
+- PDF output is clearly structured, readable, and paginates correctly.
+- Existing app behavior remains intact.
+- Build and tests pass (or failures clearly explained).

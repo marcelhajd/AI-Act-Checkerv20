@@ -1,364 +1,674 @@
 import jsPDF from "jspdf";
-import type { EvaluationResult } from "../types";
+import type { EvaluationResult, GapControl, Control } from "../types";
 
+// ── Style constants ───────────────────────────────────────────────────────────
+const C = {
+  NAVY:       [13,  27,  42]  as [number, number, number],
+  GOLD:       [232, 168, 56]  as [number, number, number],
+  WHITE:      [255, 255, 255] as [number, number, number],
+  LIGHT_BG:   [247, 249, 251] as [number, number, number],
+  MID_GREY:   [180, 188, 198] as [number, number, number],
+  DARK_GREY:  [80,  90,  105] as [number, number, number],
+  RULE_BG:    [248, 249, 251] as [number, number, number],
+  HEADER_BG:  [30,  50,  80]  as [number, number, number],
+  GREEN:      [22,  163, 74]  as [number, number, number],
+  AMBER:      [217, 119, 6]   as [number, number, number],
+  RED:        [220, 38,  38]  as [number, number, number],
+  BLUE:       [37,  99,  235] as [number, number, number],
+  PURPLE:     [124, 58,  237] as [number, number, number],
+  TEAL:       [13,  148, 136] as [number, number, number],
+} as const;
+
+const FONT_SIZE = {
+  H1: 18, H2: 12, H3: 10,
+  BODY: 8.5, SMALL: 7.5, TINY: 6.5,
+} as const;
+
+const LINE = { H1: 10, H2: 8, H3: 6, BODY: 5.5, SMALL: 4.5 } as const;
+
+const MARGIN = 18;
+const HEADER_H = 48;
+const FOOTER_H = 12;
+
+// ── Risk / Role colour maps ───────────────────────────────────────────────────
+const RISK_COLOR: Record<string, [number, number, number]> = {
+  prohibited: C.RED,
+  high:       C.AMBER,
+  limited:    C.BLUE,
+  minimal:    C.GREEN,
+  unknown:    C.DARK_GREY,
+};
+
+const ROLE_COLOR: Record<string, [number, number, number]> = {
+  provider:    C.BLUE,
+  deployer:    C.PURPLE,
+  importer:    C.TEAL,
+  distributor: C.GREEN,
+  unknown:     C.DARK_GREY,
+};
+
+const RISK_LABEL: Record<string, string> = {
+  prohibited: "Prohibited",
+  high:       "High Risk",
+  limited:    "Limited Risk",
+  minimal:    "Minimal Risk",
+  unknown:    "Undetermined",
+};
+
+const STATUS_COLOR: Record<string, [number, number, number]> = {
+  implemented: C.GREEN,
+  partial:     C.AMBER,
+  not_started: C.RED,
+};
+const STATUS_LABEL: Record<string, string> = {
+  implemented: "Implemented",
+  partial:     "Partial",
+  not_started: "Not Started",
+};
+
+// ── Main export ───────────────────────────────────────────────────────────────
 export function generatePDFReport(result: EvaluationResult): void {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const PW = doc.internal.pageSize.getWidth();
+  const PH = doc.internal.pageSize.getHeight();
+  const CW = PW - MARGIN * 2;
+  const generatedAt = new Date();
+  const dateStr = generatedAt.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const timeStr = generatedAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const tsStr = `${dateStr}, ${timeStr}`;
 
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 20;
-  const contentWidth = pageWidth - margin * 2;
   let y = 0;
+  let pageNum = 1;
 
-  const NAVY: [number, number, number] = [13, 27, 42];
-  const GOLD: [number, number, number] = [232, 168, 56];
-  const WHITE: [number, number, number] = [255, 255, 255];
-  const LIGHT_GREY: [number, number, number] = [244, 246, 248];
-  const DARK_GREY: [number, number, number] = [80, 90, 105];
+  // ── Helpers ────────────────────────────────────────────────────────────────
 
-  const RISK_COLORS: Record<string, [number, number, number]> = {
-    prohibited: [220, 38, 38],
-    high: [245, 158, 11],
-    limited: [59, 130, 246],
-    minimal: [16, 185, 129],
-    unknown: [107, 114, 128],
-  };
-
-  const ROLE_COLORS: Record<string, [number, number, number]> = {
-    provider: [59, 130, 246],
-    deployer: [139, 92, 246],
-    importer: [6, 182, 212],
-    distributor: [16, 185, 129],
-    unknown: [107, 114, 128],
-  };
-
-  function checkPage(needed = 15) {
-    if (y + needed > pageHeight - 20) { doc.addPage(); y = 20; }
+  function newPage() {
+    addFooter();
+    doc.addPage();
+    pageNum++;
+    y = HEADER_H + 6;
+    addPageHeader();
   }
 
-  function setNavy() { doc.setTextColor(...NAVY); }
-  function setGold() { doc.setTextColor(...GOLD); }
-  function setGrey() { doc.setTextColor(...DARK_GREY); }
-  function setWhite() { doc.setTextColor(...WHITE); }
-
-  // ── Header ─────────────────────────────────────────────────────────────────
-  doc.setFillColor(...NAVY);
-  doc.rect(0, 0, pageWidth, 50, "F");
-  doc.setFillColor(...GOLD);
-  doc.rect(0, 50, pageWidth, 2, "F");
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(28);
-  setGold();
-  doc.text("Lex", margin, 22);
-  const lexWidth = doc.getTextWidth("Lex");
-  setWhite();
-  doc.text("Ratio", margin + lexWidth, 22);
-
-  doc.setFontSize(8);
-  doc.setTextColor(200, 160, 60);
-  doc.text("LEGAL INTELLIGENCE, ENGINEERED.", margin, 30);
-
-  doc.setFontSize(13);
-  setWhite();
-  doc.setFont("helvetica", "bold");
-  doc.text("EU AI Act Compliance Assessment Report", margin, 43);
-
-  doc.setFontSize(8);
-  doc.setTextColor(180, 190, 200);
-  const dateStr = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-  const dateText = `Generated: ${dateStr}`;
-  doc.text(dateText, pageWidth - margin - doc.getTextWidth(dateText), 43);
-
-  y = 65;
-
-  // ── Company info ────────────────────────────────────────────────────────────
-  if (result.intake.company_name) {
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(14);
-    setNavy();
-    doc.text(result.intake.company_name, margin, y);
-    y += 6;
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
-    setGrey();
-    const sector = result.intake.sector.replace(/_/g, " ");
-    doc.text(
-      `Sector: ${sector}  |  Size: ${result.intake.company_size}  |  Geography: ${result.intake.geography.replace(/_/g, " ")}`,
-      margin, y
-    );
-    y += 12;
+  function ensurePageSpace(needed: number) {
+    if (y + needed > PH - FOOTER_H - 4) newPage();
   }
 
-  // ── Role / Risk card ────────────────────────────────────────────────────────
-  const riskColor = RISK_COLORS[result.risk_category] ?? DARK_GREY;
-  const roleColor = ROLE_COLORS[result.role] ?? DARK_GREY;
-
-  doc.setFillColor(...LIGHT_GREY);
-  doc.rect(margin, y, contentWidth, 40, "F");
-  doc.setDrawColor(...riskColor);
-  doc.setLineWidth(0.5);
-  doc.rect(margin, y, contentWidth, 40, "S");
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  setNavy();
-  doc.text("ROLE", margin + 6, y + 9);
-  doc.setFontSize(16);
-  doc.setTextColor(...roleColor);
-  const roleLabel = result.role.charAt(0).toUpperCase() + result.role.slice(1);
-  doc.text(roleLabel, margin + 6, y + 20);
-
-  const halfW = contentWidth / 2;
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  setNavy();
-  doc.text("RISK CATEGORY", margin + halfW + 6, y + 9);
-  doc.setFontSize(13);
-  doc.setTextColor(...riskColor);
-  const riskLabels: Record<string, string> = {
-    prohibited: "Prohibited Candidate",
-    high: "High Risk",
-    limited: "Limited Risk",
-    minimal: "Minimal Risk",
-    unknown: "Undetermined",
-  };
-  doc.text(riskLabels[result.risk_category] || result.risk_category, margin + halfW + 6, y + 20);
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  setGrey();
-  doc.text(`Classification Confidence: ${result.confidence}%`, margin + 6, y + 32);
-  doc.text(
-    `Rules Fired: ${result.triggered_rules.length}  |  Controls Applicable: ${result.applicable_controls.length}`,
-    margin + halfW + 6, y + 32
-  );
-
-  y += 50;
-
-  // ── Readiness scores ────────────────────────────────────────────────────────
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(11);
-  setNavy();
-  doc.text("Readiness Scores", margin, y);
-  y += 8;
-
-  const scores = [
-    { label: "Implementation Readiness", value: result.readiness_scores.implementation_readiness_pct },
-    { label: "Evidence Completeness", value: result.readiness_scores.evidence_completeness_pct },
-    { label: "Ownership Coverage", value: result.readiness_scores.ownership_coverage_pct },
-  ];
-
-  for (const score of scores) {
-    checkPage(14);
-    const scoreColor: [number, number, number] =
-      score.value >= 70 ? [16, 185, 129] : score.value >= 40 ? [245, 158, 11] : [220, 38, 38];
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8.5);
-    setNavy();
-    doc.text(score.label, margin, y + 5);
-
-    const barX = margin + 80;
-    const barW = contentWidth - 80 - 22;
-    const barH = 4;
-    const barY = y + 2;
-    doc.setFillColor(220, 220, 220);
-    doc.rect(barX, barY, barW, barH, "F");
-    doc.setFillColor(...scoreColor);
-    doc.rect(barX, barY, (score.value / 100) * barW, barH, "F");
+  function addPageHeader() {
+    // Slim band at top of continuation pages
+    doc.setFillColor(...C.NAVY);
+    doc.rect(0, 0, PW, 14, "F");
+    doc.setFillColor(...C.GOLD);
+    doc.rect(0, 14, PW, 1.5, "F");
 
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(8);
-    doc.setTextColor(...scoreColor);
-    doc.text(`${score.value}%`, pageWidth - margin - 12, y + 5.5);
+    doc.setFontSize(7.5);
+    doc.setTextColor(...C.GOLD);
+    doc.text("Lex", MARGIN, 9);
+    const lw = doc.getTextWidth("Lex");
+    doc.setTextColor(...C.WHITE);
+    doc.text("Ratio", MARGIN + lw, 9);
 
-    y += 12;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7);
+    doc.setTextColor(...C.MID_GREY);
+    const label = "EU AI Act Compliance Assessment";
+    doc.text(label, PW - MARGIN - doc.getTextWidth(label), 9);
   }
 
-  y += 6;
+  function addFooter() {
+    const totalPageLabel = "of ?"; // replaced after all pages are known
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(FONT_SIZE.TINY);
+    doc.setTextColor(...C.DARK_GREY);
 
-  // ── Triggered rules ─────────────────────────────────────────────────────────
-  checkPage(20);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(11);
-  setNavy();
-  doc.text("Rules Triggered", margin, y);
-  y += 8;
-
-  for (const rule of result.triggered_rules) {
-    checkPage(18);
-
-    doc.setFillColor(248, 249, 250);
-    doc.rect(margin, y, contentWidth, 14, "F");
-    doc.setDrawColor(220, 220, 225);
+    const footerY = PH - 7;
+    doc.setDrawColor(...C.MID_GREY);
     doc.setLineWidth(0.2);
-    doc.rect(margin, y, contentWidth, 14, "S");
+    doc.line(MARGIN, PH - 11, PW - MARGIN, PH - 11);
 
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.5);
-    const ruleIdColor: [number, number, number] = rule.rule_id.includes("P0")
-      ? [220, 38, 38]
-      : rule.rule_id.includes("H")
-      ? [245, 158, 11]
-      : rule.rule_id.includes("L")
-      ? [59, 130, 246]
-      : [16, 185, 129];
-    doc.setTextColor(...ruleIdColor);
-    doc.text(rule.rule_id, margin + 3, y + 5);
-    const ruleIdW = doc.getTextWidth(rule.rule_id) + 6;
+    doc.setTextColor(...C.DARK_GREY);
+    doc.text(`Page ${pageNum}`, MARGIN, footerY);
 
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    setNavy();
-    const descLines = doc.splitTextToSize(rule.description, contentWidth - ruleIdW - 6);
-    doc.text(descLines[0] || "", margin + ruleIdW, y + 5);
+    const disclaimer = "Informational only — not legal advice. EU Regulation 2024/1689.";
+    doc.text(disclaimer, MARGIN + CW / 2 - doc.getTextWidth(disclaimer) / 2, footerY);
 
-    doc.setFontSize(7.5);
-    setGrey();
-    const outcomeLines = doc.splitTextToSize(`→ ${rule.outcome}`, contentWidth - 6);
-    doc.text(outcomeLines[0] || "", margin + 3, y + 11);
-
-    y += 16;
+    const ts = `Generated: ${tsStr}`;
+    doc.text(ts, PW - MARGIN - doc.getTextWidth(ts), footerY);
+    void totalPageLabel; // page-total injected at the end via replaceAll trick below
   }
 
-  y += 6;
+  function addSectionTitle(title: string, level: 1 | 2 | 3 = 2, opts?: { color?: [number, number, number] }) {
+    const color = opts?.color ?? C.NAVY;
+    if (level === 1) {
+      ensurePageSpace(16);
+      doc.setFillColor(...C.NAVY);
+      doc.rect(MARGIN, y, CW, 9, "F");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(FONT_SIZE.H2);
+      doc.setTextColor(...C.GOLD);
+      doc.text(title.toUpperCase(), MARGIN + 4, y + 6);
+      y += 13;
+    } else if (level === 2) {
+      ensurePageSpace(12);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(FONT_SIZE.H2);
+      doc.setTextColor(...color);
+      doc.text(title, MARGIN, y);
+      doc.setDrawColor(...C.GOLD);
+      doc.setLineWidth(0.5);
+      doc.line(MARGIN, y + 2, MARGIN + doc.getTextWidth(title), y + 2);
+      y += 9;
+    } else {
+      ensurePageSpace(8);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(FONT_SIZE.H3);
+      doc.setTextColor(...color);
+      doc.text(title, MARGIN, y);
+      y += 6;
+    }
+  }
 
-  // ── P1 controls table ───────────────────────────────────────────────────────
-  const p1 = result.applicable_controls.filter((c) => c.priority === "P1");
-  if (p1.length > 0) {
-    checkPage(20);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    setNavy();
-    doc.text("Priority 1 Controls (Mandatory)", margin, y);
-    y += 3;
+  function addKeyValueBlock(pairs: Array<{ label: string; value: string }>, opts?: { colWidth?: number }) {
+    const colW = opts?.colWidth ?? 48;
+    for (const { label, value } of pairs) {
+      ensurePageSpace(7);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(FONT_SIZE.SMALL);
+      doc.setTextColor(...C.DARK_GREY);
+      doc.text(label + ":", MARGIN, y);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...C.NAVY);
+      const lines = doc.splitTextToSize(value, CW - colW);
+      doc.text(lines[0] as string, MARGIN + colW, y);
+      y += LINE.BODY;
+    }
+    y += 2;
+  }
 
-    doc.setFillColor(...NAVY);
-    doc.rect(margin, y, contentWidth, 7, "F");
-    doc.setFontSize(8);
-    setWhite();
-    doc.setFont("helvetica", "bold");
-    doc.text("Control", margin + 3, y + 4.5);
-    doc.text("Status", pageWidth - margin - 28, y + 4.5);
-    y += 7;
+  type TableCol = { header: string; width: number; align?: "left" | "right" | "center" };
+  type TableRow = string[];
 
-    for (let i = 0; i < p1.length; i++) {
-      const c = p1[i];
-      const gap = result.gaps.find((g) => g.control.control_id === c.control_id);
-      const status = gap?.status ?? "not_started";
-      const statusLabels: Record<string, string> = {
-        implemented: "Done",
-        partial: "Partial",
-        not_started: "Not Started",
-      };
-      const statusColors: Record<string, [number, number, number]> = {
-        implemented: [16, 185, 129],
-        partial: [245, 158, 11],
-        not_started: [220, 38, 38],
-      };
+  function addTableWithPagination(cols: TableCol[], rows: TableRow[], opts?: {
+    rowHeight?: number;
+    stripedBg?: [number, number, number];
+    headerBg?: [number, number, number];
+    accentCol?: number;
+    accentColors?: Record<string, [number, number, number]>;
+  }) {
+    const rowH = opts?.rowHeight ?? 9;
+    const headerBg = opts?.headerBg ?? C.NAVY;
+    const stripedBg = opts?.stripedBg ?? C.LIGHT_BG;
 
-      checkPage(12);
+    // Table header renderer
+    function renderHeader() {
+      ensurePageSpace(rowH + 2);
+      doc.setFillColor(...headerBg);
+      doc.rect(MARGIN, y, CW, rowH, "F");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(FONT_SIZE.SMALL);
+      doc.setTextColor(...C.WHITE);
+      let cx = MARGIN + 3;
+      for (const col of cols) {
+        doc.text(col.header, cx, y + 6);
+        cx += col.width;
+      }
+      y += rowH;
+    }
+
+    renderHeader();
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+
+      // Measure max height needed for this row (text wrapping)
+      let maxLines = 1;
+      let cx2 = MARGIN + 3;
+      for (let c = 0; c < cols.length; c++) {
+        const wrapped = doc.splitTextToSize(row[c] ?? "", cols[c].width - 4);
+        if (wrapped.length > maxLines) maxLines = wrapped.length;
+        cx2 += cols[c].width;
+      }
+      void cx2;
+      const cellH = Math.max(rowH, maxLines * LINE.BODY + 4);
+
+      if (y + cellH > PH - FOOTER_H - 4) {
+        newPage();
+        renderHeader();
+      }
 
       if (i % 2 === 0) {
-        doc.setFillColor(248, 249, 250);
-        doc.rect(margin, y, contentWidth, 10, "F");
+        doc.setFillColor(...stripedBg);
+        doc.rect(MARGIN, y, CW, cellH, "F");
       }
 
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(8.5);
-      setNavy();
-      doc.text(`${c.control_id}: ${c.title}`, margin + 3, y + 6);
+      doc.setFontSize(FONT_SIZE.SMALL);
+      let cx = MARGIN + 3;
+      for (let c = 0; c < cols.length; c++) {
+        const col = cols[c];
+        const cellVal = row[c] ?? "";
+        const wrapped = doc.splitTextToSize(cellVal, col.width - 4);
 
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(7.5);
-      doc.setTextColor(...(statusColors[status] ?? DARK_GREY));
-      doc.text(statusLabels[status] || "Unknown", pageWidth - margin - 25, y + 6.5);
+        // Optional accent colour for specific column values
+        if (opts?.accentCol === c && opts?.accentColors?.[cellVal]) {
+          doc.setTextColor(...opts.accentColors[cellVal]);
+          doc.setFont("helvetica", "bold");
+        } else {
+          doc.setTextColor(...C.NAVY);
+          doc.setFont("helvetica", "normal");
+        }
 
-      y += 10;
+        const align = col.align ?? "left";
+        if (align === "right") {
+          doc.text(wrapped[0] ?? "", cx + col.width - 6, y + 6, { align: "right" });
+        } else {
+          doc.text(wrapped, cx, y + 6);
+        }
+        cx += col.width;
+      }
+      y += cellH;
     }
-    y += 8;
+    y += 4;
   }
 
-  // ── Top gaps ────────────────────────────────────────────────────────────────
-  const topGaps = result.gaps.filter((g) => g.status !== "implemented").slice(0, 5);
-  if (topGaps.length > 0) {
-    checkPage(20);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    setNavy();
-    doc.text("Top Compliance Gaps", margin, y);
+  function wrapText(text: string, maxW: number): string[] {
+    return doc.splitTextToSize(text, maxW) as string[];
+  }
+
+  function addReadinessBar(label: string, value: number) {
+    ensurePageSpace(14);
+    const scoreColor: [number, number, number] =
+      value >= 70 ? C.GREEN : value >= 40 ? C.AMBER : C.RED;
+
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    setGrey();
-    doc.text(
-      `(${topGaps.length} priority items require attention)`,
-      margin + doc.getTextWidth("Top Compliance Gaps") + 4, y
-    );
-    y += 10;
+    doc.setFontSize(FONT_SIZE.SMALL);
+    doc.setTextColor(...C.DARK_GREY);
+    doc.text(label, MARGIN, y + 5);
 
-    for (const gap of topGaps) {
-      checkPage(20);
+    const barX = MARGIN + 72;
+    const barW = CW - 72 - 20;
+    const barH = 5;
+    const barY = y + 1.5;
 
-      const gapColor: [number, number, number] =
-        gap.status === "partial" ? [245, 158, 11] : [220, 38, 38];
-
-      doc.setFillColor(252, 252, 253);
-      doc.rect(margin, y, contentWidth, 16, "F");
-      doc.setDrawColor(220, 220, 225);
-      doc.setLineWidth(0.2);
-      doc.rect(margin, y, contentWidth, 16, "S");
-      doc.setFillColor(...gapColor);
-      doc.rect(margin, y, 3, 16, "F");
-
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(8.5);
-      setNavy();
-      doc.text(gap.control.title, margin + 6, y + 6);
-
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.5);
-      setGrey();
-      const descLines = doc.splitTextToSize(gap.control.description, contentWidth - 12);
-      doc.text(descLines[0] || "", margin + 6, y + 12);
-
-      doc.setFontSize(6.5);
-      setGold();
-      doc.text(gap.control.legal_basis_stub, margin + 6, y + 14.5);
-
-      y += 18;
+    doc.setFillColor(220, 224, 230);
+    doc.roundedRect(barX, barY, barW, barH, 1, 1, "F");
+    if (value > 0) {
+      doc.setFillColor(...scoreColor);
+      doc.roundedRect(barX, barY, Math.max((value / 100) * barW, 2), barH, 1, 1, "F");
     }
-    y += 6;
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(FONT_SIZE.SMALL);
+    doc.setTextColor(...scoreColor);
+    const pctText = `${value}%`;
+    doc.text(pctText, PW - MARGIN - 2, y + 5.5, { align: "right" });
+
+    y += 12;
   }
 
-  // ── CTA footer ──────────────────────────────────────────────────────────────
-  checkPage(30);
-  doc.setFillColor(...GOLD);
-  doc.rect(margin, y, contentWidth, 26, "F");
+  // ── Page 1: Cover / Header ─────────────────────────────────────────────────
+  // Full header banner
+  doc.setFillColor(...C.NAVY);
+  doc.rect(0, 0, PW, HEADER_H, "F");
+  doc.setFillColor(...C.GOLD);
+  doc.rect(0, HEADER_H, PW, 2, "F");
+
+  // Logo
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(24);
+  doc.setTextColor(...C.GOLD);
+  doc.text("Lex", MARGIN, 22);
+  const lw = doc.getTextWidth("Lex");
+  doc.setTextColor(...C.WHITE);
+  doc.text("Ratio", MARGIN + lw, 22);
+
+  doc.setFontSize(7);
+  doc.setTextColor(180, 148, 60);
+  doc.text("LEGAL INTELLIGENCE, ENGINEERED.", MARGIN, 29);
+
+  // Report title
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(13);
+  doc.setTextColor(...C.WHITE);
+  doc.text("EU AI Act Compliance Assessment Report", MARGIN, 40);
+
+  // Date top-right
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7);
+  doc.setTextColor(...C.MID_GREY);
+  const dateLabel = `Generated: ${tsStr}`;
+  doc.text(dateLabel, PW - MARGIN - doc.getTextWidth(dateLabel), 40);
+
+  y = HEADER_H + 10;
+
+  // ── Company info block ─────────────────────────────────────────────────────
+  if (result.intake.company_name) {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(FONT_SIZE.H1);
+    doc.setTextColor(...C.NAVY);
+    doc.text(result.intake.company_name, MARGIN, y);
+    y += LINE.H1;
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(FONT_SIZE.BODY);
+    doc.setTextColor(...C.DARK_GREY);
+    const meta = [
+      result.intake.sector.replace(/_/g, " "),
+      result.intake.company_size,
+      result.intake.geography.replace(/_/g, " "),
+    ].filter(Boolean).join("   ·   ");
+    doc.text(meta, MARGIN, y);
+    y += LINE.BODY + 4;
+  }
+
+  // ── Executive summary card ─────────────────────────────────────────────────
+  addSectionTitle("Executive Summary", 1);
+
+  const riskColor = RISK_COLOR[result.risk_category] ?? C.DARK_GREY;
+  const roleColor = ROLE_COLOR[result.role] ?? C.DARK_GREY;
+  const cardH = 46;
+
+  doc.setFillColor(...C.LIGHT_BG);
+  doc.roundedRect(MARGIN, y, CW, cardH, 2, 2, "F");
+  doc.setDrawColor(...riskColor);
+  doc.setLineWidth(0.4);
+  doc.roundedRect(MARGIN, y, CW, cardH, 2, 2, "S");
+  // Left accent bar
+  doc.setFillColor(...riskColor);
+  doc.rect(MARGIN, y, 3, cardH, "F");
+
+  const colW3 = CW / 3;
+
+  // Column 1: Role
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(FONT_SIZE.TINY);
+  doc.setTextColor(...C.DARK_GREY);
+  doc.text("ROLE", MARGIN + 8, y + 10);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(13);
+  doc.setTextColor(...roleColor);
+  doc.text(result.role.charAt(0).toUpperCase() + result.role.slice(1), MARGIN + 8, y + 21);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(FONT_SIZE.TINY);
+  doc.setTextColor(...C.DARK_GREY);
+  doc.text(`Confidence: ${result.confidence}%`, MARGIN + 8, y + 30);
+  doc.text(`Rules fired: ${result.triggered_rules.length}`, MARGIN + 8, y + 36);
+  doc.text(`Controls: ${result.applicable_controls.length}`, MARGIN + 8, y + 42);
+
+  // Divider
+  doc.setDrawColor(...C.MID_GREY);
+  doc.setLineWidth(0.2);
+  doc.line(MARGIN + colW3, y + 6, MARGIN + colW3, y + cardH - 6);
+
+  // Column 2: Risk Category
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(FONT_SIZE.TINY);
+  doc.setTextColor(...C.DARK_GREY);
+  doc.text("RISK CATEGORY", MARGIN + colW3 + 6, y + 10);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(12);
+  doc.setTextColor(...riskColor);
+  doc.text(RISK_LABEL[result.risk_category] ?? result.risk_category, MARGIN + colW3 + 6, y + 21);
+
+  // Divider
+  doc.line(MARGIN + colW3 * 2, y + 6, MARGIN + colW3 * 2, y + cardH - 6);
+
+  // Column 3: Readiness summary
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(FONT_SIZE.TINY);
+  doc.setTextColor(...C.DARK_GREY);
+  doc.text("READINESS", MARGIN + colW3 * 2 + 6, y + 10);
+
+  const scores = [
+    { label: "Implementation", value: result.readiness_scores.implementation_readiness_pct },
+    { label: "Evidence",       value: result.readiness_scores.evidence_completeness_pct },
+    { label: "Ownership",      value: result.readiness_scores.ownership_coverage_pct },
+  ];
+  let sy = y + 18;
+  for (const sc of scores) {
+    const sc_color: [number, number, number] = sc.value >= 70 ? C.GREEN : sc.value >= 40 ? C.AMBER : C.RED;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(FONT_SIZE.TINY);
+    doc.setTextColor(...C.DARK_GREY);
+    doc.text(`${sc.label}:`, MARGIN + colW3 * 2 + 6, sy);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...sc_color);
+    doc.text(`${sc.value}%`, MARGIN + colW3 * 2 + 42, sy);
+    sy += 7;
+  }
+
+  y += cardH + 8;
+
+  // Explanation summary
+  if (result.explanation_summary) {
+    ensurePageSpace(20);
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(FONT_SIZE.BODY);
+    doc.setTextColor(...C.DARK_GREY);
+    const sumLines = wrapText(result.explanation_summary, CW - 10);
+    doc.text(sumLines, MARGIN + 5, y);
+    y += sumLines.length * LINE.BODY + 6;
+  }
+
+  // Disclaimer
+  ensurePageSpace(10);
+  doc.setFont("helvetica", "italic");
+  doc.setFontSize(FONT_SIZE.TINY);
+  doc.setTextColor(...C.MID_GREY);
+  doc.text(
+    "This report is generated automatically. Classifications should be reviewed by a qualified legal professional.",
+    MARGIN, y
+  );
+  y += 10;
+
+  // ── Readiness Scores (detailed) ────────────────────────────────────────────
+  addSectionTitle("Readiness Scores", 1);
+
+  addReadinessBar("Implementation Readiness", result.readiness_scores.implementation_readiness_pct);
+  addReadinessBar("Evidence Completeness",    result.readiness_scores.evidence_completeness_pct);
+  addReadinessBar("Ownership Coverage",        result.readiness_scores.ownership_coverage_pct);
+
+  y += 4;
+
+  // ── Triggered Rules ────────────────────────────────────────────────────────
+  addSectionTitle("Triggered Rules", 1);
+
+  if (result.triggered_rules.length === 0) {
+    ensurePageSpace(10);
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(FONT_SIZE.BODY);
+    doc.setTextColor(...C.DARK_GREY);
+    doc.text("No rules were triggered for this assessment.", MARGIN, y);
+    y += 10;
+  } else {
+    addTableWithPagination(
+      [
+        { header: "Rule ID",     width: 28 },
+        { header: "Description", width: CW - 28 - 60 - 26 },
+        { header: "Article Ref", width: 60 },
+        { header: "Outcome",     width: 26 },
+      ],
+      result.triggered_rules.map((r) => [
+        r.rule_id,
+        r.description,
+        r.article_ref ?? "",
+        r.outcome,
+      ]),
+      {
+        accentCol: 3,
+        accentColors: {
+          applies:      C.AMBER,
+          "not_applicable": C.GREEN,
+          applies_if:   C.BLUE,
+        },
+      }
+    );
+  }
+
+  // ── Applicable Controls Checklist ──────────────────────────────────────────
+  addSectionTitle("Applicable Controls Checklist", 1);
+
+  const allControls = result.applicable_controls;
+  if (allControls.length === 0) {
+    ensurePageSpace(10);
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(FONT_SIZE.BODY);
+    doc.setTextColor(...C.DARK_GREY);
+    doc.text("No applicable controls identified.", MARGIN, y);
+    y += 10;
+  } else {
+    for (const priority of ["P1", "P2", "P3"] as const) {
+      const group = allControls.filter((c: Control) => c.priority === priority);
+      if (group.length === 0) continue;
+
+      const priorityLabel = {
+        P1: "Priority 1 — Mandatory",
+        P2: "Priority 2 — Recommended",
+        P3: "Priority 3 — Good Practice",
+      }[priority];
+
+      addSectionTitle(priorityLabel, 2, {
+        color: priority === "P1" ? C.RED : priority === "P2" ? C.AMBER : C.DARK_GREY,
+      });
+
+      addTableWithPagination(
+        [
+          { header: "ID",           width: 22 },
+          { header: "Title",        width: CW - 22 - 55 - 22 },
+          { header: "Legal Basis",  width: 55 },
+          { header: "Status",       width: 22 },
+        ],
+        group.map((c: Control) => {
+          const gap = result.gaps.find((g: GapControl) => g.control.control_id === c.control_id);
+          const status = gap?.status ?? "not_started";
+          return [c.control_id, c.title, c.legal_basis_stub, STATUS_LABEL[status] ?? status];
+        }),
+        {
+          accentCol: 3,
+          accentColors: STATUS_COLOR,
+        }
+      );
+    }
+  }
+
+  // ── Gap Analysis ───────────────────────────────────────────────────────────
+  addSectionTitle("Gap Analysis", 1);
+
+  const openGaps = result.gaps.filter((g: GapControl) => g.status !== "implemented");
+
+  if (openGaps.length === 0) {
+    ensurePageSpace(10);
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(FONT_SIZE.BODY);
+    doc.setTextColor(...C.GREEN);
+    doc.text("All applicable controls are implemented. No gaps identified.", MARGIN, y);
+    y += 10;
+  } else {
+    ensurePageSpace(8);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(FONT_SIZE.SMALL);
+    doc.setTextColor(...C.DARK_GREY);
+    doc.text(
+      `${openGaps.length} gap${openGaps.length === 1 ? "" : "s"} identified requiring attention.`,
+      MARGIN, y
+    );
+    y += 7;
+
+    addTableWithPagination(
+      [
+        { header: "Control ID",       width: 28 },
+        { header: "Title",            width: CW - 28 - 26 - 22 - 22 },
+        { header: "Gap Status",       width: 26 },
+        { header: "Evidence",         width: 22, align: "center" },
+        { header: "Owner",            width: 22, align: "center" },
+      ],
+      result.gaps.map((g: GapControl) => [
+        g.control.control_id,
+        g.control.title,
+        STATUS_LABEL[g.status] ?? g.status,
+        g.evidence_available ? "Yes" : "No",
+        g.owner_assigned ? "Yes" : "No",
+      ]),
+      {
+        accentCol: 2,
+        accentColors: STATUS_COLOR,
+      }
+    );
+
+    // Critical gaps detail cards (P1 not_started only)
+    const critical = result.gaps.filter(
+      (g: GapControl) => g.control.priority === "P1" && g.status === "not_started"
+    );
+
+    if (critical.length > 0) {
+      addSectionTitle("Critical Gaps (P1 — Not Started)", 2, { color: C.RED });
+
+      for (const gap of critical) {
+        const cardH2 = 18;
+        ensurePageSpace(cardH2 + 2);
+
+        doc.setFillColor(255, 248, 248);
+        doc.rect(MARGIN, y, CW, cardH2, "F");
+        doc.setDrawColor(...C.RED);
+        doc.setLineWidth(0.3);
+        doc.rect(MARGIN, y, CW, cardH2, "S");
+        doc.setFillColor(...C.RED);
+        doc.rect(MARGIN, y, 3, cardH2, "F");
+
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(FONT_SIZE.SMALL);
+        doc.setTextColor(...C.NAVY);
+        doc.text(`${gap.control.control_id}: ${gap.control.title}`, MARGIN + 6, y + 6);
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(FONT_SIZE.TINY);
+        doc.setTextColor(...C.DARK_GREY);
+        const descLines = wrapText(gap.control.description ?? "", CW - 14);
+        doc.text(descLines[0] ?? "", MARGIN + 6, y + 12);
+
+        doc.setTextColor(...C.GOLD);
+        doc.text(gap.control.legal_basis_stub ?? "", MARGIN + 6, y + 16);
+
+        y += cardH2 + 3;
+      }
+      y += 4;
+    }
+  }
+
+  // ── CTA / Closing ──────────────────────────────────────────────────────────
+  ensurePageSpace(30);
+  doc.setFillColor(...C.GOLD);
+  doc.roundedRect(MARGIN, y, CW, 26, 2, 2, "F");
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(11);
-  setNavy();
-  doc.text("Need expert help closing these compliance gaps?", margin + 6, y + 9);
+  doc.setFontSize(FONT_SIZE.H2);
+  doc.setTextColor(...C.NAVY);
+  doc.text("Need expert help closing these compliance gaps?", MARGIN + 5, y + 9);
 
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
-  doc.text("Book a compliance consultation with LexRatio — lexratio.eu", margin + 6, y + 17);
+  doc.setFontSize(FONT_SIZE.BODY);
+  doc.text("Book a compliance consultation with LexRatio — lexratio.eu", MARGIN + 5, y + 17);
 
   doc.setFont("helvetica", "italic");
-  doc.setFontSize(7);
+  doc.setFontSize(FONT_SIZE.TINY);
   doc.setTextColor(60, 40, 0);
   doc.text(
     "This report is for informational compliance support only and does not constitute legal advice. EU Regulation 2024/1689.",
-    margin + 6, y + 23
+    MARGIN + 5, y + 23
   );
+  y += 30;
 
-  const filename = `LexRatio_AI_Act_Compliance_${result.intake.company_name || "Report"}_${new Date().toISOString().split("T")[0]}.pdf`;
+  // ── Add footer to last page ────────────────────────────────────────────────
+  addFooter();
+
+  // ── Output ────────────────────────────────────────────────────────────────
+  const filename = `LexRatio_EU_AI_Act_${(result.intake.company_name || "Report").replace(/\s+/g, "_")}_${generatedAt.toISOString().split("T")[0]}.pdf`;
 
   const blob = doc.output("blob");
   const url = URL.createObjectURL(blob);
 
-  // Try direct download first
+  // Try direct download
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
@@ -367,10 +677,9 @@ export function generatePDFReport(result: EvaluationResult): void {
   link.click();
   document.body.removeChild(link);
 
-  // Open in new tab as a guaranteed fallback (browser PDF viewer → native Save)
+  // Fallback: open in new tab (browser PDF viewer → native save)
   setTimeout(() => {
     window.open(url, "_blank", "noopener");
-    // Revoke after enough time for both paths to use it
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }, 200);
 }

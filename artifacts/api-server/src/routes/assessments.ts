@@ -6,9 +6,17 @@ import type { IntakeData, QuestionAnswer } from "../types.js";
 
 const router: IRouter = Router();
 
+// ── POST /assessments ─────────────────────────────────────────────────────────
 router.post("/assessments", (req: Request, res: Response) => {
   try {
-    const { company_name = "", sector = "", company_size = "", geography = "", role_hint, use_case_summary } = req.body as {
+    const {
+      company_name = "",
+      sector = "",
+      company_size = "",
+      geography = "",
+      role_hint,
+      use_case_summary,
+    } = req.body as {
       company_name?: string;
       sector?: string;
       company_size?: string;
@@ -16,6 +24,11 @@ router.post("/assessments", (req: Request, res: Response) => {
       role_hint?: string;
       use_case_summary?: string;
     };
+
+    if (!company_name.trim()) {
+      res.status(400).json({ message: "company_name is required", details: ["company_name must be a non-empty string"] });
+      return;
+    }
 
     const id = randomUUID();
     db.prepare(
@@ -25,23 +38,35 @@ router.post("/assessments", (req: Request, res: Response) => {
 
     res.status(201).json({ id, company_name, sector, company_size, geography });
   } catch (err) {
-    res.status(500).json({ error: "Failed to create assessment", detail: String(err) });
+    res.status(500).json({ message: "Failed to create assessment", details: [String(err)] });
   }
 });
 
+// ── POST /assessments/:id/answers ─────────────────────────────────────────────
 router.post("/assessments/:id/answers", (req: Request, res: Response) => {
   try {
     const { id } = req.params;
 
     const assessment = db.prepare("SELECT id FROM assessments WHERE id = ?").get(id);
     if (!assessment) {
-      res.status(404).json({ error: "Assessment not found" });
+      res.status(404).json({ message: "Assessment not found" });
       return;
     }
 
     const answers = req.body as QuestionAnswer[];
     if (!Array.isArray(answers)) {
-      res.status(400).json({ error: "Body must be an array of { question_id, value } objects" });
+      res.status(400).json({ message: "Body must be an array of { question_id, value } objects", details: [] });
+      return;
+    }
+
+    const invalid = answers.filter(
+      (a) => typeof a.question_id !== "string" || typeof a.value !== "string"
+    );
+    if (invalid.length > 0) {
+      res.status(400).json({
+        message: "Each answer must have question_id (string) and value (string)",
+        details: invalid.map((_, i) => `answer[${i}] is invalid`),
+      });
       return;
     }
 
@@ -59,22 +84,21 @@ router.post("/assessments/:id/answers", (req: Request, res: Response) => {
 
     res.json({ assessment_id: id, count: answers.length });
   } catch (err) {
-    res.status(500).json({ error: "Failed to save answers", detail: String(err) });
+    res.status(500).json({ message: "Failed to save answers", details: [String(err)] });
   }
 });
 
+// ── POST /assessments/:id/evaluate ────────────────────────────────────────────
 router.post("/assessments/:id/evaluate", (req: Request, res: Response) => {
   try {
     const { id } = req.params;
 
-    // Step 1: Validate assessment exists
     const assessment = db.prepare("SELECT * FROM assessments WHERE id = ?").get(id) as Record<string, string> | undefined;
     if (!assessment) {
-      res.status(404).json({ error: "Assessment not found" });
+      res.status(404).json({ message: "Assessment not found" });
       return;
     }
 
-    // Step 2: Read latest answers
     const rawAnswers = db.prepare(
       "SELECT question_id, value FROM answers WHERE assessment_id = ?"
     ).all(id) as QuestionAnswer[];
@@ -86,43 +110,43 @@ router.post("/assessments/:id/evaluate", (req: Request, res: Response) => {
       geography: assessment.geography ?? "",
     };
 
-    // Step 3: Run rules engine
     const result = evaluateAssessment(intake, rawAnswers);
 
-    // Reserve a result_id for INSERT; on conflict the existing id is kept
     const resultId = randomUUID();
     const now = new Date().toISOString();
 
-    // Steps 4–5: Upsert result + upsert gap rows — all in one transaction
     const upsertResult = db.prepare(`
       INSERT INTO results (
         id, assessment_id, role, risk_category, confidence, explanation_json,
         readiness_implementation, readiness_evidence, readiness_ownership,
+        triggered_rules_json, applicable_controls_json, explanation_summary,
         saved_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(assessment_id) DO UPDATE SET
-        role                     = excluded.role,
-        risk_category            = excluded.risk_category,
-        confidence               = excluded.confidence,
-        explanation_json         = excluded.explanation_json,
-        readiness_implementation = excluded.readiness_implementation,
-        readiness_evidence       = excluded.readiness_evidence,
-        readiness_ownership      = excluded.readiness_ownership,
-        updated_at               = excluded.updated_at
+        role                      = excluded.role,
+        risk_category             = excluded.risk_category,
+        confidence                = excluded.confidence,
+        explanation_json          = excluded.explanation_json,
+        readiness_implementation  = excluded.readiness_implementation,
+        readiness_evidence        = excluded.readiness_evidence,
+        readiness_ownership       = excluded.readiness_ownership,
+        triggered_rules_json      = excluded.triggered_rules_json,
+        applicable_controls_json  = excluded.applicable_controls_json,
+        explanation_summary       = excluded.explanation_summary,
+        updated_at                = excluded.updated_at
     `);
 
     const deleteGaps = db.prepare("DELETE FROM gaps WHERE assessment_id = ?");
 
     const insertGap = db.prepare(`
-      INSERT INTO gaps (id, assessment_id, control_id, title, priority, legal_basis_stub, status)
-      VALUES (?, ?, ?, ?, ?, ?, 'not_started')
+      INSERT INTO gaps (id, assessment_id, control_id, title, priority, legal_basis_stub, status, evidence_available, owner_assigned)
+      VALUES (?, ?, ?, ?, ?, ?, 'not_started', 0, 0)
       ON CONFLICT(assessment_id, control_id) DO UPDATE SET
-        title           = excluded.title,
-        priority        = excluded.priority,
+        title            = excluded.title,
+        priority         = excluded.priority,
         legal_basis_stub = excluded.legal_basis_stub
     `);
 
-    // Execute everything atomically
     db.transaction(() => {
       upsertResult.run(
         resultId,
@@ -130,20 +154,17 @@ router.post("/assessments/:id/evaluate", (req: Request, res: Response) => {
         result.role,
         result.risk_category,
         result.confidence,
-        JSON.stringify({
-          triggered_rules: result.triggered_rules,
-          applicable_controls: result.applicable_controls,
-          gaps: result.gaps,
-          explanation_summary: result.explanation_summary,
-        }),
+        JSON.stringify({ explanation_summary: result.explanation_summary }),
         result.readiness_scores.implementation_readiness_pct,
         result.readiness_scores.evidence_completeness_pct,
         result.readiness_scores.ownership_coverage_pct,
+        JSON.stringify(result.triggered_rules),
+        JSON.stringify(result.applicable_controls),
+        result.explanation_summary,
         now,
         now,
       );
 
-      // Clear old gaps and insert fresh ones
       deleteGaps.run(id);
       for (const gap of result.gaps) {
         insertGap.run(
@@ -157,7 +178,6 @@ router.post("/assessments/:id/evaluate", (req: Request, res: Response) => {
       }
     })();
 
-    // Fetch the persisted result_id (handles ON CONFLICT where existing id is kept)
     const saved = db.prepare("SELECT id FROM results WHERE assessment_id = ?").get(id) as { id: string } | undefined;
     const persistedResultId = saved?.id ?? resultId;
 
@@ -167,58 +187,92 @@ router.post("/assessments/:id/evaluate", (req: Request, res: Response) => {
       ...result,
     });
   } catch (err) {
-    res.status(500).json({ error: "Failed to evaluate assessment", detail: String(err) });
+    res.status(500).json({ message: "Failed to evaluate assessment", details: [String(err)] });
   }
 });
 
+// ── GET /assessments/:id/result ───────────────────────────────────────────────
 router.get("/assessments/:id/result", (req: Request, res: Response) => {
   try {
     const { id } = req.params;
 
     const assessment = db.prepare("SELECT * FROM assessments WHERE id = ?").get(id) as Record<string, string> | undefined;
     if (!assessment) {
-      res.status(404).json({ error: "Assessment not found" });
+      res.status(404).json({ message: "Assessment not found" });
       return;
     }
 
     const result = db.prepare("SELECT * FROM results WHERE assessment_id = ?").get(id) as Record<string, unknown> | undefined;
     if (!result) {
-      res.status(404).json({ error: "Result not found. Run /evaluate first." });
+      res.status(404).json({ message: "Result not found. Run /evaluate first." });
       return;
     }
 
-    const explanationData = typeof result.explanation_json === "string"
-      ? JSON.parse(result.explanation_json)
-      : {};
-
     const answers = db.prepare("SELECT question_id, value FROM answers WHERE assessment_id = ?").all(id) as QuestionAnswer[];
 
-    const gaps = db.prepare("SELECT control_id, title, priority, legal_basis_stub, status FROM gaps WHERE assessment_id = ? ORDER BY priority ASC").all(id);
+    type GapRow = {
+      control_id: string;
+      title: string;
+      priority: string;
+      legal_basis_stub: string;
+      status: string;
+      evidence_available: number;
+      owner_assigned: number;
+    };
+    const gapRows = db.prepare(
+      `SELECT control_id, title, priority, legal_basis_stub, status, evidence_available, owner_assigned
+       FROM gaps WHERE assessment_id = ? ORDER BY priority ASC`
+    ).all(id) as GapRow[];
+
+    const triggeredRules = (() => {
+      try { return JSON.parse(result.triggered_rules_json as string ?? "[]"); } catch { return []; }
+    })();
+
+    const applicableControls = (() => {
+      try { return JSON.parse(result.applicable_controls_json as string ?? "[]"); } catch { return []; }
+    })();
 
     res.json({
       result_id: result.id,
       assessment_id: id,
-      company_name: assessment.company_name,
-      sector: assessment.sector,
+      intake: {
+        company_name: assessment.company_name,
+        sector: assessment.sector,
+        company_size: assessment.company_size,
+        geography: assessment.geography,
+      },
       role: result.role,
       risk_category: result.risk_category,
       confidence: result.confidence,
+      explanation_summary: result.explanation_summary ?? "",
       readiness_scores: {
         implementation_readiness_pct: result.readiness_implementation,
         evidence_completeness_pct: result.readiness_evidence,
         ownership_coverage_pct: result.readiness_ownership,
       },
-      saved_at: result.saved_at ?? result.created_at,
-      updated_at: result.updated_at ?? result.created_at,
-      ...explanationData,
+      triggered_rules: triggeredRules,
+      applicable_controls: applicableControls,
+      gaps: gapRows.map((g) => ({
+        control: {
+          control_id: g.control_id,
+          title: g.title,
+          priority: g.priority,
+          legal_basis_stub: g.legal_basis_stub,
+        },
+        status: g.status,
+        evidence_available: g.evidence_available === 1,
+        owner_assigned: g.owner_assigned === 1,
+      })),
       answers,
-      persisted_gaps: gaps,
+      saved_at: result.saved_at ?? "",
+      updated_at: result.updated_at ?? "",
     });
   } catch (err) {
-    res.status(500).json({ error: "Failed to fetch result", detail: String(err) });
+    res.status(500).json({ message: "Failed to fetch result", details: [String(err)] });
   }
 });
 
+// ── GET /assessments ──────────────────────────────────────────────────────────
 router.get("/assessments", (_req: Request, res: Response) => {
   try {
     const rows = db.prepare(`
@@ -234,7 +288,7 @@ router.get("/assessments", (_req: Request, res: Response) => {
     `).all();
     res.json(rows);
   } catch (err) {
-    res.status(500).json({ error: "Failed to list assessments", detail: String(err) });
+    res.status(500).json({ message: "Failed to list assessments", details: [String(err)] });
   }
 });
 

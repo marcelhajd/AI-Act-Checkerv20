@@ -57,6 +57,8 @@ db.exec(`
     priority TEXT NOT NULL,
     legal_basis_stub TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'not_started',
+    evidence_available INTEGER NOT NULL DEFAULT 0,
+    owner_assigned INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE(assessment_id, control_id)
   );
@@ -82,13 +84,33 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_user_answers_updated ON user_answers(updated_at DESC);
 `);
 
-// ── Post-schema migrations ───────────────────────────────────────────────────
-// SQLite ALTER TABLE requires a constant default (not a function call like datetime('now')).
+// ── Post-schema migrations (idempotent via try/catch) ────────────────────────
+// SQLite ALTER TABLE requires a constant default (not a function call).
+
+// results table additions
+const resultsMigrations = [
+  `ALTER TABLE results ADD COLUMN saved_at TEXT DEFAULT ''`,
+  `ALTER TABLE results ADD COLUMN updated_at TEXT DEFAULT ''`,
+  `ALTER TABLE results ADD COLUMN triggered_rules_json TEXT NOT NULL DEFAULT '[]'`,
+  `ALTER TABLE results ADD COLUMN applicable_controls_json TEXT NOT NULL DEFAULT '[]'`,
+  `ALTER TABLE results ADD COLUMN explanation_summary TEXT NOT NULL DEFAULT ''`,
+];
+for (const sql of resultsMigrations) {
+  try { db.exec(sql); } catch { /* column already exists */ }
+}
+
+// gaps table additions
+const gapsMigrations = [
+  `ALTER TABLE gaps ADD COLUMN evidence_available INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE gaps ADD COLUMN owner_assigned INTEGER NOT NULL DEFAULT 0`,
+];
+for (const sql of gapsMigrations) {
+  try { db.exec(sql); } catch { /* column already exists */ }
+}
+
+// assessments index
 try {
-  db.exec(`ALTER TABLE results ADD COLUMN saved_at TEXT DEFAULT ''`);
-} catch { /* column already exists */ }
-try {
-  db.exec(`ALTER TABLE results ADD COLUMN updated_at TEXT DEFAULT ''`);
-} catch { /* column already exists */ }
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_assessments_created ON assessments(created_at DESC)`);
+} catch { /* already exists */ }
 
 export default db;
