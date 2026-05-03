@@ -108,6 +108,14 @@ for (const sql of gapsMigrations) {
   try { db.exec(sql); } catch { /* column already exists */ }
 }
 
+// assessments table additions
+const assessmentsMigrations = [
+  `ALTER TABLE assessments ADD COLUMN email TEXT DEFAULT NULL`,
+];
+for (const sql of assessmentsMigrations) {
+  try { db.exec(sql); } catch { /* column already exists */ }
+}
+
 // assessments index
 try {
   db.exec(`CREATE INDEX IF NOT EXISTS idx_assessments_created ON assessments(created_at DESC)`);

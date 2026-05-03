@@ -272,6 +272,30 @@ router.get("/assessments/:id/result", (req: Request, res: Response) => {
   }
 });
 
+// ── PATCH /assessments/:id/email ─────────────────────────────────────────────
+router.patch("/assessments/:id/email", (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { email } = req.body as { email?: string };
+
+    if (!email || typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      res.status(400).json({ message: "A valid email address is required" });
+      return;
+    }
+
+    const assessment = db.prepare("SELECT id FROM assessments WHERE id = ?").get(id);
+    if (!assessment) {
+      res.status(404).json({ message: "Assessment not found" });
+      return;
+    }
+
+    db.prepare("UPDATE assessments SET email = ? WHERE id = ?").run(email.trim(), id);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ message: "Failed to save email", details: [String(err)] });
+  }
+});
+
 // ── DELETE /assessments/:id ───────────────────────────────────────────────────
 router.delete("/assessments/:id", (req: Request, res: Response) => {
   try {

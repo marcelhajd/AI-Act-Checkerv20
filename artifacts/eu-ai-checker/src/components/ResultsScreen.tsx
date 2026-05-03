@@ -2,6 +2,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import type { EvaluationResult, AIRole, RiskCategory, GapControl } from "../types";
 import { generatePDFReport } from "../lib/pdfExport";
+import { saveEmail } from "../lib/api";
+import { EmailCaptureModal } from "./EmailCaptureModal";
 import { Logo } from "./Logo";
 import { Footer } from "./Footer";
 
@@ -54,14 +56,17 @@ function ConfidenceMeter({ value }: { value: number }) {
 
 export function ResultsScreen({
   result,
+  assessmentId,
   onRestart,
   onBackToQuestionnaire,
 }: {
   result: EvaluationResult;
+  assessmentId?: string | null;
   onRestart: () => void;
   onBackToQuestionnaire: () => void;
 }) {
   const [generating, setGenerating] = useState(false);
+  const [showEmailModal, setShowEmailModal] = useState(false);
   const [activeTab, setActiveTab] = useState<"overview" | "checklist" | "gaps" | "rules">("overview");
 
   const roleMeta = ROLE_META[result.role];
@@ -74,7 +79,7 @@ export function ResultsScreen({
   const gapItems = result.gaps.filter((g) => g.status !== "implemented");
   const topGaps = gapItems;
 
-  const handleDownloadPDF = () => {
+  const triggerPDFDownload = () => {
     setGenerating(true);
     try {
       generatePDFReport(result);
@@ -90,6 +95,22 @@ export function ResultsScreen({
     }
   };
 
+  const handleDownloadPDF = () => {
+    setShowEmailModal(true);
+  };
+
+  const handleEmailConfirm = async (email: string) => {
+    setShowEmailModal(false);
+    if (assessmentId) {
+      try {
+        await saveEmail(assessmentId, email);
+      } catch {
+        // Email save failure is non-blocking — PDF still downloads
+      }
+    }
+    triggerPDFDownload();
+  };
+
   const dateStr = new Date().toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
@@ -98,6 +119,12 @@ export function ResultsScreen({
 
   return (
     <div className="min-h-screen flex flex-col" style={{ background: "#0D1B2A" }}>
+      {showEmailModal && (
+        <EmailCaptureModal
+          onConfirm={handleEmailConfirm}
+          onClose={() => setShowEmailModal(false)}
+        />
+      )}
       <header
         className="sticky top-0 z-50 flex items-center justify-between px-6 py-4"
         style={{

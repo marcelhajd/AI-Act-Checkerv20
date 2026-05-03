@@ -56,3 +56,10 @@ export function evaluateAssessment(assessmentId: string): Promise<EvaluateRespon
 export function getResult(assessmentId: string): Promise<EvaluateResponse> {
   return request<EvaluateResponse>(`/assessments/${assessmentId}/result`);
 }
+
+export function saveEmail(assessmentId: string, email: string): Promise<{ success: boolean }> {
+  return request<{ success: boolean }>(`/assessments/${assessmentId}/email`, {
+    method: "PATCH",
+    body: JSON.stringify({ email }),
+  });
+}

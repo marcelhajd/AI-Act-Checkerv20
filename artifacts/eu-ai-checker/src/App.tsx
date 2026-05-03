@@ -318,6 +318,7 @@ export default function App() {
           )}
           <ResultsScreen
             result={result}
+            assessmentId={assessmentId}
             onRestart={handleRestart}
             onBackToQuestionnaire={handleBackToQuestionnaire}
           />
