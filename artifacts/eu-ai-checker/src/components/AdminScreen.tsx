@@ -26,37 +26,99 @@ function fmt(dateStr: string | null): string {
     return new Date(dateStr).toLocaleDateString("en-GB", {
       day: "2-digit", month: "short", year: "numeric",
     });
-  } catch {
-    return dateStr;
-  }
+  } catch { return dateStr; }
+}
+
+type EnvTag = "dev" | "production";
+
+interface TaggedRow extends AssessmentListRow {
+  _env: EnvTag;
+  _origin: string;
+}
+
+async function fetchFromOrigin(baseUrl: string, tag: EnvTag): Promise<TaggedRow[]> {
+  const url = baseUrl.replace(/\/$/, "") + "/api/assessments";
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${res.status}`);
+  const rows = await res.json() as AssessmentListRow[];
+  return rows.map((r) => ({ ...r, _env: tag, _origin: baseUrl }));
 }
 
 export function AdminScreen({ onBack }: { onBack: () => void }) {
-  const [rows, setRows] = useState<AssessmentListRow[]>([]);
+  const [rows, setRows] = useState<TaggedRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [sources, setSources] = useState<string[]>([]);
 
-  const load = useCallback(() => {
+  const load = useCallback(async () => {
     setLoading(true);
-    setError(null);
-    listAssessments()
-      .then(setRows)
-      .catch(() => setError("Could not load assessments. Check the API server is running."))
-      .finally(() => setLoading(false));
+    setErrors([]);
+
+    const errs: string[] = [];
+    const all: TaggedRow[] = [];
+    const seen = new Set<string>();
+
+    // Determine current origin tag
+    const currentHost = window.location.hostname;
+
+    // 1. Always fetch from the current environment
+    try {
+      const local = await listAssessments();
+      const tag: EnvTag = currentHost.includes("riker.replit.dev") ? "dev" : "production";
+      for (const r of local) {
+        if (!seen.has(r.id)) { seen.add(r.id); all.push({ ...r, _env: tag, _origin: window.location.origin }); }
+      }
+    } catch {
+      errs.push("Could not load local assessments — check the API server.");
+    }
+
+    // 2. Discover and fetch published domains from config
+    try {
+      const cfgRes = await fetch("/api/config");
+      if (cfgRes.ok) {
+        const cfg = await cfgRes.json() as { domains: string[] };
+        const discovered: string[] = [];
+        for (const domain of cfg.domains) {
+          const origin = `https://${domain}`;
+          if (domain === currentHost) continue; // same as current, already fetched
+          discovered.push(origin);
+          try {
+            const remote = await fetchFromOrigin(origin, "production");
+            for (const r of remote) {
+              if (!seen.has(r.id)) { seen.add(r.id); all.push(r); }
+            }
+          } catch {
+            errs.push(`Could not reach ${origin} — the published app may be offline.`);
+          }
+        }
+        setSources(discovered);
+      }
+    } catch { /* config endpoint unreachable */ }
+
+    // Sort newest first
+    all.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    setRows(all);
+    setErrors(errs);
+    setLoading(false);
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { void load(); }, [load]);
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async (id: string, origin: string) => {
     setDeleting(id);
     try {
-      await deleteAssessment(id);
+      if (origin === window.location.origin) {
+        await deleteAssessment(id);
+      } else {
+        const res = await fetch(`${origin}/api/assessments/${id}`, { method: "DELETE" });
+        if (!res.ok) throw new Error(`${res.status}`);
+      }
       setRows((prev) => prev.filter((r) => r.id !== id));
     } catch {
-      setError("Failed to delete assessment.");
+      setErrors((prev) => [...prev, "Failed to delete assessment."]);
     } finally {
       setDeleting(null);
       setConfirmDelete(null);
@@ -73,6 +135,8 @@ export function AdminScreen({ onBack }: { onBack: () => void }) {
   });
 
   const emailCount = rows.filter((r) => r.email).length;
+  const prodCount = rows.filter((r) => r._env === "production").length;
+  const devCount = rows.filter((r) => r._env === "dev").length;
 
   return (
     <div className="min-h-screen flex flex-col" style={{ background: "#0D1B2A" }}>
@@ -112,10 +176,13 @@ export function AdminScreen({ onBack }: { onBack: () => void }) {
               Submissions Dashboard
             </h1>
             <p className="text-sm font-sans mt-1" style={{ color: "rgba(255,255,255,0.4)" }}>
-              All assessments submitted via the checker
+              Aggregated across all environments
+              {sources.length > 0 && (
+                <span> · <span style={{ color: "rgba(255,255,255,0.25)" }}>{sources.join(", ")}</span></span>
+              )}
             </p>
           </div>
-          <div className="flex gap-3">
+          <div className="flex gap-3 flex-wrap">
             <div className="rounded-xl px-4 py-2 text-center" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
               <div className="text-xl font-bold font-sans" style={{ color: "#FFFFFF" }}>{rows.length}</div>
               <div className="text-xs font-sans" style={{ color: "rgba(255,255,255,0.4)" }}>Total</div>
@@ -124,16 +191,24 @@ export function AdminScreen({ onBack }: { onBack: () => void }) {
               <div className="text-xl font-bold font-sans" style={{ color: "#E8A838" }}>{emailCount}</div>
               <div className="text-xs font-sans" style={{ color: "rgba(255,255,255,0.4)" }}>Emails captured</div>
             </div>
+            {prodCount > 0 && (
+              <div className="rounded-xl px-4 py-2 text-center" style={{ background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.2)" }}>
+                <div className="text-xl font-bold font-sans" style={{ color: "#6EE7B7" }}>{prodCount}</div>
+                <div className="text-xs font-sans" style={{ color: "rgba(255,255,255,0.4)" }}>Production</div>
+              </div>
+            )}
+            {devCount > 0 && (
+              <div className="rounded-xl px-4 py-2 text-center" style={{ background: "rgba(59,130,246,0.08)", border: "1px solid rgba(59,130,246,0.2)" }}>
+                <div className="text-xl font-bold font-sans" style={{ color: "#93C5FD" }}>{devCount}</div>
+                <div className="text-xs font-sans" style={{ color: "rgba(255,255,255,0.4)" }}>Dev</div>
+              </div>
+            )}
           </div>
         </div>
 
         {/* Search */}
         <div className="relative">
-          <svg
-            className="absolute left-3 top-1/2 -translate-y-1/2"
-            width="15" height="15" viewBox="0 0 15 15" fill="none"
-            style={{ color: "rgba(255,255,255,0.3)" }}
-          >
+          <svg className="absolute left-3 top-1/2 -translate-y-1/2" width="15" height="15" viewBox="0 0 15 15" fill="none" style={{ color: "rgba(255,255,255,0.3)" }}>
             <path d="M10 10L13 13M6 11A5 5 0 1 0 6 1a5 5 0 0 0 0 10z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
           <input
@@ -142,20 +217,16 @@ export function AdminScreen({ onBack }: { onBack: () => void }) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-9 pr-4 py-2.5 rounded-xl text-sm font-sans outline-none"
-            style={{
-              background: "rgba(255,255,255,0.04)",
-              border: "1px solid rgba(255,255,255,0.1)",
-              color: "#FFFFFF",
-            }}
+            style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)", color: "#FFFFFF" }}
           />
         </div>
 
-        {/* Error */}
-        {error && (
-          <div className="rounded-xl px-4 py-3 text-sm font-sans" style={{ background: "rgba(220,38,38,0.1)", border: "1px solid rgba(220,38,38,0.25)", color: "#FCA5A5" }}>
-            {error}
+        {/* Errors */}
+        {errors.map((err, i) => (
+          <div key={i} className="rounded-xl px-4 py-3 text-sm font-sans" style={{ background: "rgba(220,38,38,0.1)", border: "1px solid rgba(220,38,38,0.25)", color: "#FCA5A5" }}>
+            {err}
           </div>
-        )}
+        ))}
 
         {/* Table */}
         {loading ? (
@@ -179,7 +250,7 @@ export function AdminScreen({ onBack }: { onBack: () => void }) {
               style={{
                 background: "rgba(255,255,255,0.04)",
                 color: "rgba(255,255,255,0.4)",
-                gridTemplateColumns: "2fr 1.2fr 1fr 2fr 1fr auto",
+                gridTemplateColumns: "2fr 1fr 1fr 2fr 1fr 0.7fr auto",
                 gap: "1rem",
               }}
             >
@@ -188,23 +259,21 @@ export function AdminScreen({ onBack }: { onBack: () => void }) {
               <span>Risk</span>
               <span>Email captured</span>
               <span>Date</span>
+              <span>Env</span>
               <span />
             </div>
 
-            {/* Rows */}
             {filtered.map((row, i) => {
               const risk = RISK_COLORS[row.risk_category ?? "unknown"] ?? RISK_COLORS.unknown;
-              const isLast = i === filtered.length - 1;
               return (
                 <div
-                  key={row.id}
+                  key={`${row._env}-${row.id}`}
                   className="grid items-center px-4 py-3.5"
                   style={{
-                    gridTemplateColumns: "2fr 1.2fr 1fr 2fr 1fr auto",
+                    gridTemplateColumns: "2fr 1fr 1fr 2fr 1fr 0.7fr auto",
                     gap: "1rem",
                     background: i % 2 === 0 ? "transparent" : "rgba(255,255,255,0.015)",
                     borderTop: "1px solid rgba(255,255,255,0.05)",
-                    borderBottom: isLast ? "none" : undefined,
                   }}
                 >
                   {/* Company */}
@@ -212,23 +281,20 @@ export function AdminScreen({ onBack }: { onBack: () => void }) {
                     <div className="text-sm font-semibold font-sans truncate" style={{ color: "#FFFFFF" }}>
                       {row.company_name || "—"}
                     </div>
-                    <div className="text-xs font-sans mt-0.5 font-mono" style={{ color: "rgba(255,255,255,0.25)" }}>
+                    <div className="text-xs font-sans mt-0.5 font-mono" style={{ color: "rgba(255,255,255,0.2)" }}>
                       {row.id.slice(0, 8)}…
                     </div>
                   </div>
 
                   {/* Sector */}
-                  <div className="text-sm font-sans truncate" style={{ color: "rgba(255,255,255,0.55)" }}>
+                  <div className="text-xs font-sans truncate" style={{ color: "rgba(255,255,255,0.55)" }}>
                     {SECTOR_LABELS[row.sector] ?? row.sector ?? "—"}
                   </div>
 
                   {/* Risk */}
                   <div>
                     {row.risk_category ? (
-                      <span
-                        className="inline-block text-xs font-semibold font-sans px-2 py-0.5 rounded"
-                        style={{ background: risk.bg, color: risk.color }}
-                      >
+                      <span className="inline-block text-xs font-semibold font-sans px-2 py-0.5 rounded" style={{ background: risk.bg, color: risk.color }}>
                         {risk.label}
                       </span>
                     ) : (
@@ -239,11 +305,7 @@ export function AdminScreen({ onBack }: { onBack: () => void }) {
                   {/* Email */}
                   <div className="text-sm font-sans truncate">
                     {row.email ? (
-                      <a
-                        href={`mailto:${row.email}`}
-                        style={{ color: "#E8A838", textDecoration: "none" }}
-                        title={row.email}
-                      >
+                      <a href={`mailto:${row.email}`} style={{ color: "#E8A838", textDecoration: "none" }} title={row.email}>
                         {row.email}
                       </a>
                     ) : (
@@ -256,12 +318,26 @@ export function AdminScreen({ onBack }: { onBack: () => void }) {
                     {fmt(row.created_at)}
                   </div>
 
+                  {/* Env badge */}
+                  <div>
+                    <span
+                      className="inline-block text-xs font-semibold font-sans px-2 py-0.5 rounded"
+                      style={
+                        row._env === "production"
+                          ? { background: "rgba(16,185,129,0.12)", color: "#6EE7B7" }
+                          : { background: "rgba(59,130,246,0.12)", color: "#93C5FD" }
+                      }
+                    >
+                      {row._env === "production" ? "Prod" : "Dev"}
+                    </span>
+                  </div>
+
                   {/* Delete */}
                   <div>
                     {confirmDelete === row.id ? (
                       <div className="flex items-center gap-1">
                         <button
-                          onClick={() => handleDelete(row.id)}
+                          onClick={() => handleDelete(row.id, row._origin)}
                           disabled={deleting === row.id}
                           className="text-xs font-semibold font-sans px-2 py-1 rounded"
                           style={{ background: "rgba(220,38,38,0.2)", color: "#FCA5A5", border: "1px solid rgba(220,38,38,0.3)" }}
