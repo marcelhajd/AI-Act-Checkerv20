@@ -240,6 +240,7 @@ router.get("/assessments/:id/result", (req: Request, res: Response) => {
         sector: assessment.sector,
         company_size: assessment.company_size,
         geography: assessment.geography,
+        email: assessment.email ?? null,
       },
       role: result.role,
       risk_category: result.risk_category,
@@ -324,7 +325,7 @@ router.delete("/assessments/:id", (req: Request, res: Response) => {
 router.get("/assessments", (_req: Request, res: Response) => {
   try {
     const rows = db.prepare(`
-      SELECT a.id, a.company_name, a.sector, a.company_size, a.created_at,
+      SELECT a.id, a.company_name, a.sector, a.company_size, a.email, a.created_at,
              r.id AS result_id,
              r.role, r.risk_category, r.confidence,
              r.readiness_implementation, r.readiness_evidence, r.readiness_ownership,
