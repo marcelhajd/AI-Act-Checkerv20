@@ -272,6 +272,30 @@ router.get("/assessments/:id/result", (req: Request, res: Response) => {
   }
 });
 
+// ── DELETE /assessments/:id ───────────────────────────────────────────────────
+router.delete("/assessments/:id", (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+
+    const assessment = db.prepare("SELECT id FROM assessments WHERE id = ?").get(id);
+    if (!assessment) {
+      res.status(404).json({ message: "Assessment not found" });
+      return;
+    }
+
+    db.transaction(() => {
+      db.prepare("DELETE FROM gaps WHERE assessment_id = ?").run(id);
+      db.prepare("DELETE FROM results WHERE assessment_id = ?").run(id);
+      db.prepare("DELETE FROM answers WHERE assessment_id = ?").run(id);
+      db.prepare("DELETE FROM assessments WHERE id = ?").run(id);
+    })();
+
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ message: "Failed to delete assessment", details: [String(err)] });
+  }
+});
+
 // ── GET /assessments ──────────────────────────────────────────────────────────
 router.get("/assessments", (_req: Request, res: Response) => {
   try {
