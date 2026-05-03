@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { QUESTIONS } from "../data/questions";
 import { Logo } from "./Logo";
 import { Footer } from "./Footer";
@@ -42,11 +42,21 @@ function ProgressBar({ current, total }: { current: number; total: number }) {
 export function QuestionnaireScreen({ answers: initialAnswers, isSubmitting = false, onComplete, onBack }: Props) {
   const [answers, setAnswers] = useState<QuestionAnswer[]>(initialAnswers);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [textValue, setTextValue] = useState("");
+  const [textValue, setTextValue] = useState(() => {
+    const first = QUESTIONS[0];
+    return initialAnswers.find((a) => a.question_id === first?.id)?.value ?? "";
+  });
 
   const visibleQuestions = getVisibleQuestions(answers);
   const currentQuestion = visibleQuestions[currentIndex];
   const totalVisible = visibleQuestions.length;
+
+  // Sync textarea value whenever the current question changes
+  useEffect(() => {
+    const stored = answers.find((a) => a.question_id === currentQuestion?.id)?.value ?? "";
+    setTextValue(stored);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentIndex]);
 
   const getCurrentAnswer = (): string => {
     return answers.find((a) => a.question_id === currentQuestion?.id)?.value ?? "";
@@ -91,9 +101,7 @@ export function QuestionnaireScreen({ answers: initialAnswers, isSubmitting = fa
 
   const handleTextChange = (value: string) => {
     setTextValue(value);
-    if (value.trim().length > 2) {
-      setAnswer(currentQuestion.id, value.trim());
-    }
+    setAnswer(currentQuestion.id, value.trim());
   };
 
   if (!currentQuestion) return null;
@@ -156,7 +164,7 @@ export function QuestionnaireScreen({ answers: initialAnswers, isSubmitting = fa
             <textarea
               rows={4}
               placeholder="Type your answer here..."
-              value={textValue || currentAnswer}
+              value={textValue}
               onChange={(e) => handleTextChange(e.target.value)}
               className="w-full px-4 py-3 rounded-xl text-sm font-sans resize-none outline-none transition-all"
               style={{

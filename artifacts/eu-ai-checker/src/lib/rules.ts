@@ -190,7 +190,7 @@ function determineRiskCategory(intake: IntakeData, answers: QuestionAnswer[]): {
     }
   }
 
-  if (risk_category === "minimal" || risk_category === "unknown") {
+  if (risk_category === "minimal") {
     if (transparency === "no" && aiFunction !== "automated_decision") {
       risk_category = "limited";
       rules.push({
