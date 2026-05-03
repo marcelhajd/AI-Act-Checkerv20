@@ -343,6 +343,8 @@ export function generatePDFReport(result: EvaluationResult): void {
   y = HEADER_H + 10;
 
   // ── Company info block ─────────────────────────────────────────────────────
+  const useCaseSummary = result.answers.find((a) => a.question_id === "use_case_summary")?.value ?? null;
+
   if (result.intake.company_name) {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(FONT_SIZE.H1);
@@ -359,7 +361,22 @@ export function generatePDFReport(result: EvaluationResult): void {
       result.intake.geography.replace(/_/g, " "),
     ].filter(Boolean).join("   ·   ");
     doc.text(meta, MARGIN, y);
-    y += LINE.BODY + 4;
+    y += LINE.BODY + 3;
+
+    if (useCaseSummary) {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(FONT_SIZE.SMALL);
+      doc.setTextColor(...C.DARK_GREY);
+      const ucLabel = "Use Case: ";
+      doc.setFont("helvetica", "bold");
+      doc.text(ucLabel, MARGIN, y);
+      const ucLabelW = doc.getTextWidth(ucLabel);
+      doc.setFont("helvetica", "normal");
+      const ucLines = wrapText(useCaseSummary, CW - ucLabelW);
+      doc.text(ucLines[0] ?? "", MARGIN + ucLabelW, y);
+      y += LINE.SMALL + 2;
+    }
+    y += 3;
   }
 
   // ── Executive summary card ─────────────────────────────────────────────────
@@ -648,7 +665,7 @@ export function generatePDFReport(result: EvaluationResult): void {
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(FONT_SIZE.BODY);
-  doc.text("Book a compliance consultation with LexRatio — lexratio.eu", MARGIN + 5, y + 17);
+  doc.text("Book a Compliance Consultation: https://lexratio.eu/contact", MARGIN + 5, y + 17);
 
   doc.setFont("helvetica", "italic");
   doc.setFontSize(FONT_SIZE.TINY);

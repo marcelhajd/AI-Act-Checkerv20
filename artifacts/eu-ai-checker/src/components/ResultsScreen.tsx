@@ -72,7 +72,7 @@ export function ResultsScreen({
   const p3Controls = result.applicable_controls.filter((c) => c.priority === "P3");
 
   const gapItems = result.gaps.filter((g) => g.status !== "implemented");
-  const topGaps = gapItems.slice(0, 5);
+  const topGaps = gapItems;
 
   const handleDownloadPDF = () => {
     setGenerating(true);
@@ -212,7 +212,7 @@ export function ResultsScreen({
             >
               {tab === "overview" && "Readiness Overview"}
               {tab === "checklist" && `Checklist (${result.applicable_controls.length})`}
-              {tab === "gaps" && `Top Gaps (${topGaps.length})`}
+              {tab === "gaps" && `Gaps (${topGaps.length})`}
               {tab === "rules" && `Rules Fired (${result.triggered_rules.length})`}
             </button>
           ))}
@@ -336,7 +336,7 @@ export function ResultsScreen({
         {activeTab === "gaps" && (
           <div className="space-y-3">
             <p className="text-sm font-sans" style={{ color: "rgba(255,255,255,0.45)" }}>
-              Top compliance gaps based on your responses. Prioritise P1 items.
+              All compliance gaps based on your responses. Prioritise P1 items first.
             </p>
             {topGaps.length === 0 && (
               <div
@@ -418,7 +418,7 @@ export function ResultsScreen({
             {generating ? "Generating PDF..." : "Download / View PDF Report"}
           </button>
           <a
-            href="mailto:info@lexratio.eu"
+            href="https://lexratio.eu/contact"
             className="flex-1 flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-sans font-semibold text-sm transition-all hover:scale-105"
             style={{
               background: "#E8A838",

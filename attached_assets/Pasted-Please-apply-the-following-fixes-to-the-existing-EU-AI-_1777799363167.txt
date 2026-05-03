@@ -1,0 +1,224 @@
+Please apply the following fixes to the existing EU AI Act Compliance Checker project. Do not rebuild or restructure the app — only make the specific changes listed below.
+
+---
+
+## Fix 1 — `src/lib/rules.ts` — Finance sector missing from high-risk classification (CRITICAL)
+
+Find the `HIGH_RISK_SECTORS` array and add `"finance"` to it.
+
+**Current code:**
+```ts
+const HIGH_RISK_SECTORS = [
+  "employment",
+  "education",
+  "critical_infrastructure",
+  "law_enforcement",
+  "migration_border",
+  "judicial",
+  "healthcare",
+];
+```
+
+**Replace with:**
+```ts
+const HIGH_RISK_SECTORS = [
+  "employment",
+  "education",
+  "critical_infrastructure",
+  "law_enforcement",
+  "migration_border",
+  "judicial",
+  "healthcare",
+  "finance",
+];
+```
+
+---
+
+## Fix 2 — `src/lib/rules.ts` — Marketing sector produces no rules (CRITICAL)
+
+Inside the `determineRiskCategory` function, find the block that checks for `risk_category === "minimal" || risk_category === "unknown"` and add a new rule for marketing sector after the existing limited-risk checks:
+
+```ts
+if (
+  intake.sector === "marketing" &&
+  (aiFunction === "monitoring" || aiFunction === "content_generation" || aiFunction === "recommendation")
+) {
+  risk_category = "limited";
+  rules.push({
+    rule_id: "RISK-L04",
+    description: "System operates in marketing and performs monitoring, content generation, or profiling-adjacent recommendation.",
+    article_ref: "Article 50, EU AI Act (Regulation 2024/1689)",
+    outcome: "LIMITED RISK — transparency obligations apply. Users must be informed of AI interaction. Review Article 50 requirements.",
+  });
+}
+```
+
+---
+
+## Fix 3 — `src/App.tsx` — Suppress API failure toast visible to all visitors (CRITICAL)
+
+Find the `toast.warning("Saved locally only", ...)` call inside the `handleQuestionnaireComplete` function and remove it entirely. The catch block should continue silently.
+
+**Current code:**
+```ts
+} catch (err) {
+  toast.warning("Saved locally only", {
+    description: "Could not reach the API server. Results shown from local computation.",
+    duration: 5000,
+  });
+  console.warn("API evaluate failed:", err);
+}
+```
+
+**Replace with:**
+```ts
+} catch (err) {
+  console.warn("API evaluate failed:", err);
+}
+```
+
+---
+
+## Fix 4 — `src/components/ResultsScreen.tsx` — Show all gaps, not just top 5
+
+Find this line:
+```ts
+const topGaps = gapItems.slice(0, 5);
+```
+
+Replace with:
+```ts
+const topGaps = gapItems;
+```
+
+Then find the tab label that says:
+```ts
+{tab === "gaps" && `Top Gaps (${topGaps.length})`}
+```
+
+Replace with:
+```ts
+{tab === "gaps" && `Gaps (${topGaps.length})`}
+```
+
+Then find the description text at the top of the gaps tab panel:
+```ts
+<p className="text-sm font-sans" style={{ color: "rgba(255,255,255,0.45)" }}>
+  Top compliance gaps based on your responses. Prioritise P1 items.
+</p>
+```
+
+Replace with:
+```ts
+<p className="text-sm font-sans" style={{ color: "rgba(255,255,255,0.45)" }}>
+  All compliance gaps based on your responses. Prioritise P1 items first.
+</p>
+```
+
+---
+
+## Fix 5 — `src/components/ResultsScreen.tsx` — Replace mailto CTA with booking link
+
+Find:
+```ts
+href="mailto:info@lexratio.eu"
+```
+
+Replace with:
+```ts
+href="https://lexratio.eu/contact"
+```
+
+---
+
+## Fix 6 — `src/components/ResultsScreen.tsx` and `src/lib/pdfExport.ts` — Use the `use_case_summary` free-text answer in the PDF report
+
+In `ResultsScreen.tsx`, find the `handleDownloadPDF` function and confirm it passes `result` to `generatePDFReport(result)` — no change needed here.
+
+In `src/lib/pdfExport.ts`, find where the assessment summary or company details are written to the PDF. Add the use case summary text from the answers. Add the following logic to extract and display it:
+
+```ts
+const useCaseSummary = result.answers.find(a => a.question_id === "use_case_summary")?.value ?? null;
+```
+
+Then include it in the PDF output immediately after the company name / date line, formatted as:
+
+```
+Use Case: [value of useCaseSummary]
+```
+
+Only display this line if `useCaseSummary` is not null or empty.
+
+---
+
+## Fix 7 — `src/lib/rules.ts` — Improve sector label readability in explanation summary
+
+Find the `buildExplanationSummary` function. Replace this line:
+```ts
+const sector = intake.sector.replace(/_/g, " ");
+```
+
+With:
+```ts
+const sectorLabels: Record<string, string> = {
+  employment: "Employment & HR",
+  education: "Education & Training",
+  healthcare: "Healthcare & Medical",
+  critical_infrastructure: "Critical Infrastructure",
+  law_enforcement: "Law Enforcement",
+  migration_border: "Migration & Border Control",
+  judicial: "Judicial & Legal",
+  finance: "Financial Services",
+  marketing: "Marketing & Advertising",
+  other: "General Business",
+};
+const sector = sectorLabels[intake.sector] ?? intake.sector.replace(/_/g, " ");
+```
+
+---
+
+## Fix 8 — `src/data/controls.ts` — Distributor role gets only one control
+
+Find control `C023` (AI Literacy & Staff Training Programme) and add `"minimal"` to its `risk_levels` array if not already present:
+
+```ts
+risk_levels: ["high", "limited", "minimal"],
+```
+
+Find control `C024` (Internal AI Governance Policy) and confirm its `risk_levels` includes `"minimal"`:
+
+```ts
+risk_levels: ["high", "limited", "minimal"],
+```
+
+Both controls already include `"distributor"` in their `roles` arrays — do not change those.
+
+---
+
+## Fix 9 — `src/lib/pdfExport.ts` — Replace raw email in PDF report CTA
+
+Find any instance of `info@lexratio.eu` or a raw email address used as the consultation call-to-action in the PDF export file.
+
+Replace it with:
+```
+https://lexratio.eu/contact
+```
+
+The CTA text should read:
+```
+Book a Compliance Consultation: https://lexratio.eu/contact
+```
+
+---
+
+## After all fixes are applied
+
+1. Run the app and confirm it compiles without errors.
+2. Test the following scenarios to verify fixes:
+   - Select **Financial Services** sector → result must show **High Risk**, not Minimal Risk.
+   - Select **Marketing** sector with **Monitoring** function → result must show **Limited Risk**.
+   - Complete a full assessment → confirm no toast warning appears about API server.
+   - Go to the **Gaps** tab on results → confirm all gaps are shown, not just 5.
+   - Click **Book a Compliance Consultation** → confirm it links to `https://lexratio.eu/contact` and not an email.
+   - Download the PDF → confirm it includes the use case summary and the correct consultation URL.

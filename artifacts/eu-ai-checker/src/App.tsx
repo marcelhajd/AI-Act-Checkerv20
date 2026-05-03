@@ -215,10 +215,6 @@ export default function App() {
         duration: 4000,
       });
     } catch (err) {
-      toast.warning("Saved locally only", {
-        description: "Could not reach the API server. Results shown from local computation.",
-        duration: 5000,
-      });
       console.warn("API evaluate failed:", err);
     } finally {
       setIsSubmitting(false);

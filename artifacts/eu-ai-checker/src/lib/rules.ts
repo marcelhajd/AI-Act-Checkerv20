@@ -131,6 +131,7 @@ function determineRiskCategory(intake: IntakeData, answers: QuestionAnswer[]): {
     "migration_border",
     "judicial",
     "healthcare",
+    "finance",
   ];
 
   if (realTimeBiometric === "yes") {
@@ -217,6 +218,19 @@ function determineRiskCategory(intake: IntakeData, answers: QuestionAnswer[]): {
         description: "System is identified as a general-purpose AI (GPAI) model made available to third parties.",
         article_ref: "Articles 51–56, EU AI Act (Regulation 2024/1689)",
         outcome: "LIMITED RISK (GPAI) — Title V GPAI obligations apply, including technical documentation, copyright policy, and usage guidance.",
+      });
+    }
+
+    if (
+      intake.sector === "marketing" &&
+      (aiFunction === "monitoring" || aiFunction === "content_generation" || aiFunction === "recommendation")
+    ) {
+      risk_category = "limited";
+      rules.push({
+        rule_id: "RISK-L04",
+        description: "System operates in marketing and performs monitoring, content generation, or profiling-adjacent recommendation.",
+        article_ref: "Article 50, EU AI Act (Regulation 2024/1689)",
+        outcome: "LIMITED RISK — transparency obligations apply. Users must be informed of AI interaction. Review Article 50 requirements.",
       });
     }
   }
@@ -363,7 +377,19 @@ function buildExplanationSummary(
   };
 
   const company = intake.company_name || "Your organisation";
-  const sector = intake.sector.replace(/_/g, " ");
+  const sectorLabels: Record<string, string> = {
+    employment: "Employment & HR",
+    education: "Education & Training",
+    healthcare: "Healthcare & Medical",
+    critical_infrastructure: "Critical Infrastructure",
+    law_enforcement: "Law Enforcement",
+    migration_border: "Migration & Border Control",
+    judicial: "Judicial & Legal",
+    finance: "Financial Services",
+    marketing: "Marketing & Advertising",
+    other: "General Business",
+  };
+  const sector = sectorLabels[intake.sector] ?? intake.sector.replace(/_/g, " ");
 
   return (
     `${company} appears to be acting as a ${roleLabels[role]} in the ${sector} sector. ` +

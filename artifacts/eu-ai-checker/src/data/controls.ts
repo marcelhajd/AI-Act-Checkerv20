@@ -328,7 +328,7 @@ export const CONTROLS: Control[] = [
     description: "Implement AI literacy training for all staff who operate, oversee, or are affected by AI systems, proportionate to their role.",
     legal_basis_stub: "Article 4, EU AI Act (Regulation 2024/1689)",
     roles: ["provider", "deployer", "importer", "distributor"],
-    risk_levels: ["high", "limited", "minimal"],
+    risk_levels: ["high", "limited", "minimal", "prohibited"],
     required_evidence_examples: [
       "Training programme curriculum",
       "Completion records",

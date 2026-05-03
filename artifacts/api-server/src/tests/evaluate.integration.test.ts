@@ -81,8 +81,8 @@ const fetched = await get(`/assessments/${assessmentId}/result`);
 assert(fetched.result_id === evalResult.result_id, `GET result_id matches evaluate (${fetched.result_id})`);
 assert(fetched.role === evalResult.role, `GET role matches (${fetched.role})`);
 assert(fetched.risk_category === evalResult.risk_category, `GET risk_category matches (${fetched.risk_category})`);
-assert(Array.isArray(fetched.persisted_gaps), "GET result includes persisted_gaps");
-assert((fetched.persisted_gaps as unknown[])?.length > 0, `persisted_gaps not empty (${(fetched.persisted_gaps as unknown[])?.length})`);
+assert(Array.isArray(fetched.gaps), "GET result includes gaps");
+assert((fetched.gaps as unknown[])?.length > 0, `gaps not empty (${(fetched.gaps as unknown[])?.length})`);
 
 console.log();
 
