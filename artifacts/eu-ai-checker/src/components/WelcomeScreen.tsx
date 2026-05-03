@@ -10,6 +10,7 @@ interface WelcomeScreenProps {
   onStart: () => void;
   previousSave?: PreviousSave | null;
   onResume?: () => void;
+  onAdmin?: () => void;
 }
 
 function relativeTime(isoString: string): string {
@@ -22,7 +23,7 @@ function relativeTime(isoString: string): string {
   return `${Math.floor(hrs / 24)}d ago`;
 }
 
-export function WelcomeScreen({ onStart, previousSave, onResume }: WelcomeScreenProps) {
+export function WelcomeScreen({ onStart, previousSave, onResume, onAdmin }: WelcomeScreenProps) {
   return (
     <div
       className="min-h-screen flex flex-col"
@@ -170,6 +171,16 @@ export function WelcomeScreen({ onStart, previousSave, onResume }: WelcomeScreen
             constitute legal advice. For a comprehensive legal assessment,
             consult a qualified legal professional.
           </p>
+
+          {onAdmin && (
+            <button
+              onClick={onAdmin}
+              className="text-xs font-sans"
+              style={{ color: "rgba(255,255,255,0.18)", background: "none", border: "none", cursor: "pointer" }}
+            >
+              Admin Dashboard
+            </button>
+          )}
         </div>
       </div>
 

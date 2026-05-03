@@ -4,6 +4,7 @@ import { WelcomeScreen } from "./components/WelcomeScreen";
 import { IntakeScreen } from "./components/IntakeScreen";
 import { QuestionnaireScreen } from "./components/QuestionnaireScreen";
 import { ResultsScreen } from "./components/ResultsScreen";
+import { AdminScreen } from "./components/AdminScreen";
 import { SessionBar } from "./components/SessionBar";
 import { evaluateAssessment as evaluateLocal } from "./lib/rules";
 import * as api from "./lib/api";
@@ -275,6 +276,7 @@ export default function App() {
           onStart={handleStart}
           previousSave={previousSave}
           onResume={handleResume}
+          onAdmin={() => setScreen("admin")}
         />
       )}
       {screen === "intake" && (
@@ -300,6 +302,9 @@ export default function App() {
             onBack={() => setScreen("intake")}
           />
         </div>
+      )}
+      {screen === "admin" && (
+        <AdminScreen onBack={() => setScreen("welcome")} />
       )}
       {screen === "results" && result && (
         <>

@@ -63,3 +63,30 @@ export function saveEmail(assessmentId: string, email: string): Promise<{ succes
     body: JSON.stringify({ email }),
   });
 }
+
+export interface AssessmentListRow {
+  id: string;
+  company_name: string;
+  sector: string;
+  company_size: string;
+  email: string | null;
+  created_at: string;
+  result_id: string | null;
+  role: string | null;
+  risk_category: string | null;
+  confidence: number | null;
+  readiness_implementation: number | null;
+  readiness_evidence: number | null;
+  readiness_ownership: number | null;
+  updated_at: string | null;
+}
+
+export function listAssessments(): Promise<AssessmentListRow[]> {
+  return request<AssessmentListRow[]>("/assessments");
+}
+
+export function deleteAssessment(assessmentId: string): Promise<{ success: boolean }> {
+  return request<{ success: boolean }>(`/assessments/${assessmentId}`, {
+    method: "DELETE",
+  });
+}

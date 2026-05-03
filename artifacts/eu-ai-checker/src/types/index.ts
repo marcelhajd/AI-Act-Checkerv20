@@ -34,7 +34,7 @@ export interface GapItem {
   answer: AnswerValue;
 }
 
-export type Screen = "welcome" | "intake" | "questionnaire" | "results";
+export type Screen = "welcome" | "intake" | "questionnaire" | "results" | "admin";
 
 export type RiskLevel = "high" | "uncertain" | "low";
 
