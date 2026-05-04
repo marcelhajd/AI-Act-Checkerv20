@@ -41,7 +41,15 @@ function ProgressBar({ current, total }: { current: number; total: number }) {
 
 export function QuestionnaireScreen({ answers: initialAnswers, isSubmitting = false, onComplete, onBack }: Props) {
   const [answers, setAnswers] = useState<QuestionAnswer[]>(initialAnswers);
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const lastAnsweredIndex = Math.max(
+    0,
+    getVisibleQuestions(initialAnswers).findIndex((q) =>
+      !initialAnswers.find((a) => a.question_id === q.id)
+    ) - 1
+  );
+  const [currentIndex, setCurrentIndex] = useState(
+    lastAnsweredIndex >= 0 ? lastAnsweredIndex : getVisibleQuestions(initialAnswers).length - 1
+  );
   const [textValue, setTextValue] = useState(() => {
     const first = QUESTIONS[0];
     return initialAnswers.find((a) => a.question_id === first?.id)?.value ?? "";
@@ -161,18 +169,36 @@ export function QuestionnaireScreen({ answers: initialAnswers, isSubmitting = fa
           {!currentQuestion.subtext && <div className="mb-6" />}
 
           {currentQuestion.type === "text" && (
-            <textarea
-              rows={4}
-              placeholder="Type your answer here..."
-              value={textValue}
-              onChange={(e) => handleTextChange(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl text-sm font-sans resize-none outline-none transition-all"
-              style={{
-                background: "rgba(255,255,255,0.05)",
-                border: "1px solid rgba(255,255,255,0.1)",
-                color: "#FFFFFF",
-              }}
-            />
+            <div style={{ position: "relative" }}>
+              <textarea
+                rows={4}
+                placeholder="Type your answer here…"
+                value={textValue}
+                maxLength={500}
+                onChange={(e) => handleTextChange(e.target.value)}
+                className="w-full px-4 py-3 rounded-xl text-sm font-sans resize-none outline-none transition-all"
+                style={{
+                  background: "rgba(255,255,255,0.05)",
+                  border: "1px solid rgba(255,255,255,0.1)",
+                  color: "#FFFFFF",
+                  paddingBottom: "2rem",
+                }}
+              />
+              <div
+                style={{
+                  position: "absolute",
+                  bottom: "0.5rem",
+                  right: "0.75rem",
+                  fontSize: "0.7rem",
+                  color: (textValue || currentAnswer).length > 450
+                    ? "#F59E0B"
+                    : "rgba(255,255,255,0.3)",
+                  fontFamily: "Inter, sans-serif",
+                }}
+              >
+                {(textValue || currentAnswer).length} / 500
+              </div>
+            </div>
           )}
 
           {(currentQuestion.type === "single_choice" || currentQuestion.type === "yes_no_partial") &&

@@ -9,6 +9,7 @@ export function EmailCaptureModal({ onConfirm, onClose }: Props) {
   const [email, setEmail] = useState("");
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const isValidEmail = (val: string) =>
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
@@ -23,6 +24,7 @@ export function EmailCaptureModal({ onConfirm, onClose }: Props) {
       return;
     }
     setError("");
+    setLoading(true);
     onConfirm(email.trim());
   };
 
@@ -147,21 +149,38 @@ export function EmailCaptureModal({ onConfirm, onClose }: Props) {
           </button>
           <button
             onClick={handleConfirm}
+            disabled={loading}
             style={{
               flex: 2,
               padding: "0.75rem",
               borderRadius: "10px",
-              background: "#E8A838",
+              background: loading ? "rgba(232,168,56,0.6)" : "#E8A838",
               border: "none",
               color: "#0D1B2A",
               fontFamily: "Inter, sans-serif",
               fontSize: "0.875rem",
               fontWeight: 700,
-              cursor: "pointer",
-              boxShadow: "0 4px 16px rgba(232,168,56,0.3)",
+              cursor: loading ? "not-allowed" : "pointer",
+              boxShadow: loading ? "none" : "0 4px 16px rgba(232,168,56,0.3)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "0.5rem",
             }}
           >
-            Download PDF Report →
+            {loading ? (
+              <>
+                <svg
+                  width="14" height="14" viewBox="0 0 14 14" fill="none"
+                  style={{ animation: "spin 0.8s linear infinite" }}
+                >
+                  <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeWidth="1.5" strokeDasharray="26" strokeDashoffset="9" />
+                </svg>
+                Preparing PDF…
+              </>
+            ) : (
+              "Download PDF Report →"
+            )}
           </button>
         </div>
 

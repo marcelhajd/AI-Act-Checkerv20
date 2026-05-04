@@ -665,7 +665,11 @@ export function generatePDFReport(result: EvaluationResult): void {
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(FONT_SIZE.BODY);
-  doc.text("Book a Compliance Consultation: https://lexratio.eu/contact", MARGIN + 5, y + 17);
+  const ctaText = "Book a Compliance Consultation: lexratio.eu/contact";
+  doc.text(ctaText, MARGIN + 5, y + 17);
+  doc.link(MARGIN + 5, y + 13, doc.getTextWidth(ctaText), 6, {
+    url: "https://lexratio.eu/contact",
+  });
 
   doc.setFont("helvetica", "italic");
   doc.setFontSize(FONT_SIZE.TINY);
@@ -680,12 +684,15 @@ export function generatePDFReport(result: EvaluationResult): void {
   addFooter();
 
   // ── Output ────────────────────────────────────────────────────────────────
-  const filename = `LexRatio_EU_AI_Act_${(result.intake.company_name || "Report").replace(/\s+/g, "_")}_${generatedAt.toISOString().split("T")[0]}.pdf`;
+  const safeName = (result.intake.company_name || "Report")
+    .replace(/[^a-zA-Z0-9_\-]/g, "_")
+    .replace(/_+/g, "_")
+    .slice(0, 50);
+  const filename = `LexRatio_EU_AI_Act_${safeName}_${generatedAt.toISOString().split("T")[0]}.pdf`;
 
   const blob = doc.output("blob");
   const url = URL.createObjectURL(blob);
 
-  // Try direct download
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
@@ -693,10 +700,5 @@ export function generatePDFReport(result: EvaluationResult): void {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-
-  // Fallback: open in new tab (browser PDF viewer → native save)
-  setTimeout(() => {
-    window.open(url, "_blank", "noopener");
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  }, 200);
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }

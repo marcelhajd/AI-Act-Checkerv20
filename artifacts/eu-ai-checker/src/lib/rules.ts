@@ -190,49 +190,48 @@ function determineRiskCategory(intake: IntakeData, answers: QuestionAnswer[]): {
     }
   }
 
-  if (risk_category === "minimal") {
-    if (transparency === "no" && aiFunction !== "automated_decision") {
-      risk_category = "limited";
-      rules.push({
-        rule_id: "RISK-L01",
-        description: "System interacts with users but does not disclose AI interaction.",
-        article_ref: "Article 50, EU AI Act (Regulation 2024/1689)",
-        outcome: "LIMITED RISK — transparency obligations apply. Users must be informed they are interacting with an AI system.",
-      });
-    }
+  // Limited risk rules apply independently — even for high-risk systems
+  if (transparency === "no" && aiFunction !== "automated_decision") {
+    rules.push({
+      rule_id: "RISK-L01",
+      description: "System interacts with users but does not disclose AI interaction.",
+      article_ref: "Article 50, EU AI Act (Regulation 2024/1689)",
+      outcome: "LIMITED RISK — transparency obligations apply. Users must be informed they are interacting with an AI system.",
+    });
+    if (risk_category === "minimal") risk_category = "limited";
+  }
 
-    if (aiFunction === "content_generation") {
-      risk_category = "limited";
-      rules.push({
-        rule_id: "RISK-L02",
-        description: "System generates synthetic content (text, images, audio, or video).",
-        article_ref: "Article 50(2–4), EU AI Act (Regulation 2024/1689)",
-        outcome: "LIMITED RISK — content generation systems must label AI-generated outputs in a machine-readable format.",
-      });
-    }
+  if (aiFunction === "content_generation") {
+    rules.push({
+      rule_id: "RISK-L02",
+      description: "System generates synthetic content (text, images, audio, or video).",
+      article_ref: "Article 50(2–4), EU AI Act (Regulation 2024/1689)",
+      outcome: "LIMITED RISK — content generation systems must label AI-generated outputs in a machine-readable format.",
+    });
+    if (risk_category === "minimal") risk_category = "limited";
+  }
 
-    if (gpai === "yes") {
-      risk_category = "limited";
-      rules.push({
-        rule_id: "RISK-L03",
-        description: "System is identified as a general-purpose AI (GPAI) model made available to third parties.",
-        article_ref: "Articles 51–56, EU AI Act (Regulation 2024/1689)",
-        outcome: "LIMITED RISK (GPAI) — Title V GPAI obligations apply, including technical documentation, copyright policy, and usage guidance.",
-      });
-    }
+  if (gpai === "yes") {
+    rules.push({
+      rule_id: "RISK-L03",
+      description: "System is identified as a general-purpose AI (GPAI) model made available to third parties.",
+      article_ref: "Articles 51–56, EU AI Act (Regulation 2024/1689)",
+      outcome: "LIMITED RISK (GPAI) — Title V GPAI obligations apply, including technical documentation, copyright policy, and usage guidance.",
+    });
+    if (risk_category === "minimal") risk_category = "limited";
+  }
 
-    if (
-      intake.sector === "marketing" &&
-      (aiFunction === "monitoring" || aiFunction === "content_generation" || aiFunction === "recommendation")
-    ) {
-      risk_category = "limited";
-      rules.push({
-        rule_id: "RISK-L04",
-        description: "System operates in marketing and performs monitoring, content generation, or profiling-adjacent recommendation.",
-        article_ref: "Article 50, EU AI Act (Regulation 2024/1689)",
-        outcome: "LIMITED RISK — transparency obligations apply. Users must be informed of AI interaction. Review Article 50 requirements.",
-      });
-    }
+  if (
+    intake.sector === "marketing" &&
+    (aiFunction === "monitoring" || aiFunction === "content_generation" || aiFunction === "recommendation")
+  ) {
+    rules.push({
+      rule_id: "RISK-L04",
+      description: "System operates in marketing and performs monitoring, content generation, or profiling-adjacent recommendation.",
+      article_ref: "Article 50, EU AI Act (Regulation 2024/1689)",
+      outcome: "LIMITED RISK — transparency obligations apply. Users must be informed of AI interaction. Review Article 50 requirements.",
+    });
+    if (risk_category === "minimal") risk_category = "limited";
   }
 
   if (risk_category === "minimal") {
@@ -257,11 +256,13 @@ function computeConfidence(answers: QuestionAnswer[]): number {
     "social_scoring",
     "real_time_biometric",
   ];
-  const answered = keyQuestions.filter((q) => {
+  let score = 0;
+  for (const q of keyQuestions) {
     const val = getAnswer(answers, q);
-    return val !== "" && val !== "unsure";
-  });
-  return Math.round((answered.length / keyQuestions.length) * 100);
+    if (val !== "" && val !== "unsure") score += 1;
+    else if (val === "unsure") score += 0.5;
+  }
+  return Math.round((score / keyQuestions.length) * 100);
 }
 
 function computeReadinessScores(answers: QuestionAnswer[]): ReadinessScores {
