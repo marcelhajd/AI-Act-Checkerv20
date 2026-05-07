@@ -15,6 +15,38 @@ const db = new Database(DB_PATH);
 db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
 
+// Checkpoint WAL into main database every 100 pages
+db.pragma("wal_autocheckpoint = 100");
+
+// Ensure data is fully written to disk before confirming writes
+db.pragma("synchronous = NORMAL");
+
+// Keep database connection alive and prevent locking issues
+db.pragma("busy_timeout = 5000");
+
+// Periodic WAL checkpoint every 5 minutes to prevent data loss on force kill
+setInterval(() => {
+  try {
+    db.pragma("wal_checkpoint(PASSIVE)");
+  } catch {
+    // Silently ignore — checkpoint will retry next interval
+  }
+}, 5 * 60 * 1000);
+
+// Checkpoint on process exit signals
+function checkpointAndClose() {
+  try {
+    db.pragma("wal_checkpoint(TRUNCATE)");
+    db.close();
+  } catch {
+    // Ignore errors during shutdown
+  }
+}
+
+process.on("SIGTERM", checkpointAndClose);
+process.on("SIGINT", checkpointAndClose);
+process.on("beforeExit", checkpointAndClose);
+
 db.exec(`
   CREATE TABLE IF NOT EXISTS assessments (
     id TEXT PRIMARY KEY,

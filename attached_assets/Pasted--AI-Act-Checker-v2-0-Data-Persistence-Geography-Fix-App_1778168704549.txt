@@ -1,0 +1,168 @@
+# AI Act Checker v2.0 — Data Persistence & Geography Fix
+
+Apply the following fixes to the checker project only. Do not rebuild or restructure anything. Only make the specific changes listed below.
+
+---
+
+## Fix 1 — `artifacts/api-server/src/db/index.ts` — Add WAL checkpoint and data safety settings
+
+After this existing line:
+```ts
+db.pragma("foreign_keys = ON");
+```
+
+Add the following immediately after it:
+```ts
+// Checkpoint WAL into main database every 100 pages
+db.pragma("wal_autocheckpoint = 100");
+
+// Ensure data is fully written to disk before confirming writes
+db.pragma("synchronous = NORMAL");
+
+// Keep database connection alive and prevent locking issues
+db.pragma("busy_timeout = 5000");
+
+// Periodic WAL checkpoint every 5 minutes to prevent data loss on force kill
+setInterval(() => {
+  try {
+    db.pragma("wal_checkpoint(PASSIVE)");
+  } catch {
+    // Silently ignore — checkpoint will retry next interval
+  }
+}, 5 * 60 * 1000);
+
+// Checkpoint on process exit signals
+function checkpointAndClose() {
+  try {
+    db.pragma("wal_checkpoint(TRUNCATE)");
+    db.close();
+  } catch {
+    // Ignore errors during shutdown
+  }
+}
+
+process.on("SIGTERM", checkpointAndClose);
+process.on("SIGINT", checkpointAndClose);
+process.on("beforeExit", checkpointAndClose);
+```
+
+---
+
+## Fix 2 — `artifacts/api-server/src/routes/assessments.ts` — Add geography to assessments list
+
+Find the `GET /assessments` route. It contains this SQL query:
+
+```ts
+const rows = db.prepare(`
+  SELECT a.id, a.company_name, a.sector, a.company_size, a.email, a.created_at,
+         r.id AS result_id,
+         r.role, r.risk_category, r.confidence,
+         r.readiness_implementation, r.readiness_evidence, r.readiness_ownership,
+         r.updated_at
+  FROM assessments a
+  LEFT JOIN results r ON r.assessment_id = a.id
+  ORDER BY a.created_at DESC
+  LIMIT 100
+`).all();
+```
+
+Replace with:
+```ts
+const rows = db.prepare(`
+  SELECT a.id, a.company_name, a.sector, a.company_size, a.geography, a.email, a.created_at,
+         r.id AS result_id,
+         r.role, r.risk_category, r.confidence,
+         r.readiness_implementation, r.readiness_evidence, r.readiness_ownership,
+         r.triggered_rules_json, r.applicable_controls_json,
+         r.updated_at
+  FROM assessments a
+  LEFT JOIN results r ON r.assessment_id = a.id
+  ORDER BY a.created_at DESC
+  LIMIT 500
+`).all();
+```
+
+Key changes:
+- Added `a.geography` to the SELECT
+- Added `r.triggered_rules_json` and `r.applicable_controls_json` so the dashboard can show triggered rules count and gaps count in the CSV export
+- Increased LIMIT from 100 to 500 so larger datasets are not silently truncated
+
+---
+
+## Fix 3 — `artifacts/api-server/src/routes/assessments.ts` — Add warm-up endpoint
+
+Find the end of the file just before `export default router;` and add this new route:
+
+```ts
+// ── GET /assessments/warmup ───────────────────────────────────────────────────
+// Called by the dashboard keep-alive ping to prevent Autoscale cold starts
+router.get("/warmup", (_req: Request, res: Response) => {
+  try {
+    const count = db.prepare("SELECT COUNT(*) as count FROM assessments").get() as { count: number };
+    res.json({ status: "warm", assessments: count.count, ts: new Date().toISOString() });
+  } catch (err) {
+    res.status(500).json({ status: "error", detail: String(err) });
+  }
+});
+```
+
+---
+
+## Fix 4 — `artifacts/api-server/src/routes/assessments.ts` — Add missing gaps data to result response
+
+In the `GET /assessments/:id/result` route, find where `gaps` is mapped:
+
+```ts
+gaps: gapRows.map((g) => ({
+  control: {
+    control_id: g.control_id,
+    title: g.title,
+    priority: g.priority,
+    legal_basis_stub: g.legal_basis_stub,
+  },
+  status: g.status,
+  evidence_available: g.evidence_available === 1,
+  owner_assigned: g.owner_assigned === 1,
+})),
+```
+
+Replace with:
+```ts
+gaps: gapRows.map((g) => ({
+  control: {
+    control_id: g.control_id,
+    title: g.title,
+    priority: g.priority,
+    legal_basis_stub: g.legal_basis_stub,
+    description: "",
+    required_evidence_examples: [],
+    roles: [],
+    risk_levels: [],
+  },
+  status: g.status,
+  evidence_available: g.evidence_available === 1,
+  owner_assigned: g.owner_assigned === 1,
+})),
+```
+
+This prevents the dashboard detail panel from crashing when it tries to access `gap.control.description` or `gap.control.required_evidence_examples`.
+
+---
+
+## Fix 5 — `artifacts/api-server/src/routes/index.ts` — Register the warmup route
+
+Open `artifacts/api-server/src/routes/index.ts` in the checker project. Confirm that `assessmentsRouter` is already registered. No change needed if it is — the `/warmup` endpoint added in Fix 3 will be automatically available at `/api/warmup` once the router is registered.
+
+If for any reason the warmup route is on a separate file, ensure it is registered under the assessments router which is already mounted at `/api`.
+
+---
+
+## After all fixes are applied
+
+1. Run the project and confirm it compiles without TypeScript errors.
+2. Test the warmup endpoint by visiting:
+   `https://aichecker.lexratio.eu/api/warmup`
+   It should return: `{ "status": "warm", "assessments": N, "ts": "..." }`
+3. Complete a test assessment and confirm the entry appears in the dashboard.
+4. Wait 10 minutes without any activity, then check the dashboard again — the entry should still be visible (the keep-alive ping from the dashboard, which will be added in the dashboard fix prompt, will prevent the checker from sleeping).
+5. Republish the checker project after all fixes are confirmed working.

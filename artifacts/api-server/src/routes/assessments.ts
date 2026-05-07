@@ -259,6 +259,10 @@ router.get("/assessments/:id/result", (req: Request, res: Response) => {
           title: g.title,
           priority: g.priority,
           legal_basis_stub: g.legal_basis_stub,
+          description: "",
+          required_evidence_examples: [],
+          roles: [],
+          risk_levels: [],
         },
         status: g.status,
         evidence_available: g.evidence_available === 1,
@@ -325,19 +329,31 @@ router.delete("/assessments/:id", (req: Request, res: Response) => {
 router.get("/assessments", (_req: Request, res: Response) => {
   try {
     const rows = db.prepare(`
-      SELECT a.id, a.company_name, a.sector, a.company_size, a.email, a.created_at,
+      SELECT a.id, a.company_name, a.sector, a.company_size, a.geography, a.email, a.created_at,
              r.id AS result_id,
              r.role, r.risk_category, r.confidence,
              r.readiness_implementation, r.readiness_evidence, r.readiness_ownership,
+             r.triggered_rules_json, r.applicable_controls_json,
              r.updated_at
       FROM assessments a
       LEFT JOIN results r ON r.assessment_id = a.id
       ORDER BY a.created_at DESC
-      LIMIT 100
+      LIMIT 500
     `).all();
     res.json(rows);
   } catch (err) {
     res.status(500).json({ message: "Failed to list assessments", details: [String(err)] });
+  }
+});
+
+// ── GET /assessments/warmup ───────────────────────────────────────────────────
+// Called by the dashboard keep-alive ping to prevent Autoscale cold starts
+router.get("/warmup", (_req: Request, res: Response) => {
+  try {
+    const count = db.prepare("SELECT COUNT(*) as count FROM assessments").get() as { count: number };
+    res.json({ status: "warm", assessments: count.count, ts: new Date().toISOString() });
+  } catch (err) {
+    res.status(500).json({ status: "error", detail: String(err) });
   }
 });
 
