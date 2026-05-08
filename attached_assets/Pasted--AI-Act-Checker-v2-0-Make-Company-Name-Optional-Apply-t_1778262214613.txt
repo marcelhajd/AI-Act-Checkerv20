@@ -1,0 +1,94 @@
+# AI Act Checker v2.0 — Make Company Name Optional
+
+Apply the following fixes to the checker project only. Do not rebuild or restructure anything. Only make the specific changes listed below.
+
+---
+
+## Fix 1 — `artifacts/eu-ai-checker/src/components/IntakeScreen.tsx` — Update label and add reassurance note
+
+Find the company name label:
+```tsx
+<label className="block text-sm font-semibold font-sans mb-2" style={{ color: "rgba(255,255,255,0.8)" }}>
+  Company / Organisation Name
+</label>
+```
+
+Replace with:
+```tsx
+<label className="block text-sm font-semibold font-sans mb-1" style={{ color: "rgba(255,255,255,0.8)" }}>
+  Company / Organisation Name <span style={{ color: "rgba(255,255,255,0.35)", fontWeight: 400 }}>(optional)</span>
+</label>
+<p className="text-xs font-sans mb-2" style={{ color: "rgba(255,255,255,0.35)" }}>
+  Used only to personalise your PDF report. Never shared or stored publicly.
+</p>
+```
+
+---
+
+## Fix 2 — `artifacts/eu-ai-checker/src/components/IntakeScreen.tsx` — Remove company name validation
+
+Find the `validate` function:
+```ts
+const validate = () => {
+  const newErrors: Partial<Record<keyof IntakeData, string>> = {};
+  if (!form.company_name.trim()) newErrors.company_name = "Company name is required";
+  if (!form.sector) newErrors.sector = "Please select a sector";
+  if (!form.company_size) newErrors.company_size = "Please select your company size";
+  if (!form.geography) newErrors.geography = "Please select your geography";
+  setErrors(newErrors);
+  return Object.keys(newErrors).length === 0;
+};
+```
+
+Replace with:
+```ts
+const validate = () => {
+  const newErrors: Partial<Record<keyof IntakeData, string>> = {};
+  if (!form.sector) newErrors.sector = "Please select a sector";
+  if (!form.company_size) newErrors.company_size = "Please select your company size";
+  if (!form.geography) newErrors.geography = "Please select your geography";
+  setErrors(newErrors);
+  return Object.keys(newErrors).length === 0;
+};
+```
+
+---
+
+## Fix 3 — `artifacts/eu-ai-checker/src/components/IntakeScreen.tsx` — Update placeholder text
+
+Find the company name input placeholder:
+```tsx
+placeholder="e.g. Acme Technologies GmbH"
+```
+
+Replace with:
+```tsx
+placeholder="e.g. Acme Technologies GmbH (or leave blank)"
+```
+
+---
+
+## Fix 4 — `artifacts/api-server/src/routes/assessments.ts` — Remove server-side company name requirement
+
+Find the server-side validation in `POST /assessments`:
+```ts
+if (!company_name.trim()) {
+  res.status(400).json({ message: "company_name is required", details: ["company_name must be a non-empty string"] });
+  return;
+}
+```
+
+Replace with:
+```ts
+// company_name is optional — users may choose to remain anonymous
+```
+
+---
+
+## After fixes are applied
+
+1. Compile and confirm no TypeScript errors.
+2. Test the intake form — confirm you can click "Continue to Assessment" without entering a company name.
+3. Confirm sector, size, and geography are still required — the Continue button should remain blocked if any of these are missing.
+4. Complete a full anonymous assessment and confirm it saves correctly to the database.
+5. Republish the checker project.

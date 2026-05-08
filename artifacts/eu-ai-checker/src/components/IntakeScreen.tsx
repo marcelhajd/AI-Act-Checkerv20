@@ -42,7 +42,6 @@ export function IntakeScreen({ intake, onComplete, onBack }: Props) {
 
   const validate = () => {
     const newErrors: Partial<Record<keyof IntakeData, string>> = {};
-    if (!form.company_name.trim()) newErrors.company_name = "Company name is required";
     if (!form.sector) newErrors.sector = "Please select a sector";
     if (!form.company_size) newErrors.company_size = "Please select your company size";
     if (!form.geography) newErrors.geography = "Please select your geography";
@@ -98,12 +97,15 @@ export function IntakeScreen({ intake, onComplete, onBack }: Props) {
 
         <div className="space-y-8">
           <div>
-            <label className="block text-sm font-semibold font-sans mb-2" style={{ color: "rgba(255,255,255,0.8)" }}>
-              Company / Organisation Name
+            <label className="block text-sm font-semibold font-sans mb-1" style={{ color: "rgba(255,255,255,0.8)" }}>
+              Company / Organisation Name <span style={{ color: "rgba(255,255,255,0.35)", fontWeight: 400 }}>(optional)</span>
             </label>
+            <p className="text-xs font-sans mb-2" style={{ color: "rgba(255,255,255,0.35)" }}>
+              Used only to personalise your PDF report. Never shared or stored publicly.
+            </p>
             <input
               type="text"
-              placeholder="e.g. Acme Technologies GmbH"
+              placeholder="e.g. Acme Technologies GmbH (or leave blank)"
               value={form.company_name}
               onChange={(e) => setForm((p) => ({ ...p, company_name: e.target.value }))}
               className="w-full px-4 py-3 rounded-xl text-sm font-sans transition-all outline-none"

@@ -25,10 +25,7 @@ router.post("/assessments", (req: Request, res: Response) => {
       use_case_summary?: string;
     };
 
-    if (!company_name.trim()) {
-      res.status(400).json({ message: "company_name is required", details: ["company_name must be a non-empty string"] });
-      return;
-    }
+    // company_name is optional — users may choose to remain anonymous
 
     const id = randomUUID();
     db.prepare(
