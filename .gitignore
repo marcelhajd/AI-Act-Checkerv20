@@ -47,3 +47,14 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# SQLite database files (runtime-generated)
+artifacts/data/*.db
+artifacts/data/*.db-shm
+artifacts/data/*.db-wal
+artifacts/api-server/data/*.db
+artifacts/api-server/data/*.db-shm
+artifacts/api-server/data/*.db-wal
+
+# Pasted prompt attachments
+attached_assets/Pasted-*.txt

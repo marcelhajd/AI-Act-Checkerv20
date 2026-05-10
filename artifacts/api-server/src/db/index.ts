@@ -1,10 +1,10 @@
 import Database from "better-sqlite3";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { mkdirSync } from "node:fs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.resolve(__dirname, "../../data");
+// Resolve DATA_DIR relative to process.cwd() (workspace root) so the path is
+// identical whether the server runs from the built dist/ bundle or via tsx in tests.
+const DATA_DIR = path.resolve(process.cwd(), "artifacts/data");
 
 mkdirSync(DATA_DIR, { recursive: true });
 
@@ -25,13 +25,15 @@ db.pragma("synchronous = NORMAL");
 db.pragma("busy_timeout = 5000");
 
 // Periodic WAL checkpoint every 5 minutes to prevent data loss on force kill
-setInterval(() => {
+// .unref() so the timer does not keep the process alive when all other work is done
+const checkpointTimer = setInterval(() => {
   try {
     db.pragma("wal_checkpoint(PASSIVE)");
   } catch {
     // Silently ignore — checkpoint will retry next interval
   }
 }, 5 * 60 * 1000);
+checkpointTimer.unref();
 
 // Checkpoint on process exit signals
 function checkpointAndClose() {

@@ -106,7 +106,7 @@ export default function App() {
     setIsDirty(true);
     if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
     autosaveTimer.current = setTimeout(async () => {
-      const hasContent = intake.company_name.trim() || answers.length > 0;
+      const hasContent = intake.sector || intake.company_size || intake.geography || answers.length > 0;
       if (!hasContent) return;
       try {
         const payload = buildPayload(intake, answers);
@@ -185,13 +185,7 @@ export default function App() {
         setPreviousSave({ companyName: intake.company_name, updatedAt: rec.updated_at });
       }).catch(() => { });
     } else {
-      // generate a new UUID via the POST endpoint
-      fetch("/api/user-answers", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answers: uaPayload }),
-      })
-        .then((r) => r.ok ? r.json() as Promise<{ id: string; updated_at: string }> : Promise.reject())
+      api.createUserAnswers(uaPayload)
         .then((rec) => {
           storeUAId(rec.id);
           setPreviousSave({ companyName: intake.company_name, updatedAt: rec.updated_at });

@@ -30,6 +30,9 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     }
     throw new Error(`API ${res.status}: ${detail}`);
   }
+  // Handle empty responses (204 No Content or zero-length body)
+  if (res.status === 204) return undefined as T;
+  if (res.headers.get("content-length") === "0") return undefined as T;
   return res.json() as Promise<T>;
 }
 
@@ -88,5 +91,18 @@ export function listAssessments(): Promise<AssessmentListRow[]> {
 export function deleteAssessment(assessmentId: string): Promise<{ success: boolean }> {
   return request<{ success: boolean }>(`/assessments/${assessmentId}`, {
     method: "DELETE",
+  });
+}
+
+export interface UserAnswersRecord {
+  id: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export function createUserAnswers(payload: unknown): Promise<UserAnswersRecord> {
+  return request<UserAnswersRecord>("/user-answers", {
+    method: "POST",
+    body: JSON.stringify({ answers: payload }),
   });
 }

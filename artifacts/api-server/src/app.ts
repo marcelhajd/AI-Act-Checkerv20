@@ -12,12 +12,22 @@ app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
 // ── CORS ─────────────────────────────────────────────────────────────────────
 const rawOrigins = process.env["CORS_ORIGINS"];
-const corsOptions: cors.CorsOptions = rawOrigins
-  ? {
-      origin: rawOrigins.split(",").map((o) => o.trim()),
-      credentials: true,
-    }
-  : { origin: true, credentials: true };
+const isProd = process.env["NODE_ENV"] === "production";
+
+let corsOptions: cors.CorsOptions;
+if (rawOrigins) {
+  // Explicit allowlist always wins
+  corsOptions = {
+    origin: rawOrigins.split(",").map((o) => o.trim()),
+    credentials: true,
+  };
+} else if (isProd) {
+  // Production without an explicit list: do not reflect arbitrary origins
+  corsOptions = { origin: false };
+} else {
+  // Development: allow all origins for easy local testing
+  corsOptions = { origin: true, credentials: true };
+}
 
 app.use(cors(corsOptions));
 

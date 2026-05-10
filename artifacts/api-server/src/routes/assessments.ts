@@ -6,14 +6,22 @@ import type { IntakeData, QuestionAnswer } from "../types.js";
 
 const router: IRouter = Router();
 
+const VALID_SECTORS = new Set([
+  "employment", "education", "healthcare", "critical_infrastructure",
+  "law_enforcement", "migration_border", "judicial", "finance",
+  "marketing", "other",
+]);
+const VALID_SIZES = new Set(["startup", "sme", "large", "enterprise"]);
+const VALID_GEOGRAPHIES = new Set(["eu_only", "eu_plus", "global", "eu_importing"]);
+
 // ── POST /assessments ─────────────────────────────────────────────────────────
 router.post("/assessments", (req: Request, res: Response) => {
   try {
     const {
-      company_name = "",
-      sector = "",
-      company_size = "",
-      geography = "",
+      company_name,
+      sector,
+      company_size,
+      geography,
       role_hint,
       use_case_summary,
     } = req.body as {
@@ -25,15 +33,33 @@ router.post("/assessments", (req: Request, res: Response) => {
       use_case_summary?: string;
     };
 
-    // company_name is optional — users may choose to remain anonymous
+    // Trim all string inputs
+    const trimmedName = (company_name ?? "").trim();
+    const trimmedSector = (sector ?? "").trim();
+    const trimmedSize = (company_size ?? "").trim();
+    const trimmedGeo = (geography ?? "").trim();
 
+    // Validate required fields against allowlists
+    const details: string[] = [];
+    if (!trimmedSector || !VALID_SECTORS.has(trimmedSector))
+      details.push("sector must be one of: " + [...VALID_SECTORS].join(", "));
+    if (!trimmedSize || !VALID_SIZES.has(trimmedSize))
+      details.push("company_size must be one of: " + [...VALID_SIZES].join(", "));
+    if (!trimmedGeo || !VALID_GEOGRAPHIES.has(trimmedGeo))
+      details.push("geography must be one of: " + [...VALID_GEOGRAPHIES].join(", "));
+    if (details.length > 0) {
+      res.status(400).json({ message: "Invalid intake data", details });
+      return;
+    }
+
+    // company_name is optional — store empty string when anonymous
     const id = randomUUID();
     db.prepare(
       `INSERT INTO assessments (id, company_name, sector, company_size, geography, role_hint, use_case_summary)
        VALUES (?, ?, ?, ?, ?, ?, ?)`
-    ).run(id, company_name, sector, company_size, geography, role_hint ?? null, use_case_summary ?? null);
+    ).run(id, trimmedName, trimmedSector, trimmedSize, trimmedGeo, role_hint ?? null, use_case_summary ?? null);
 
-    res.status(201).json({ id, company_name, sector, company_size, geography });
+    res.status(201).json({ id, company_name: trimmedName, sector: trimmedSector, company_size: trimmedSize, geography: trimmedGeo });
   } catch (err) {
     res.status(500).json({ message: "Failed to create assessment", details: [String(err)] });
   }
