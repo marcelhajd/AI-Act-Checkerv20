@@ -1,14 +1,20 @@
 import Database from "better-sqlite3";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { mkdirSync } from "node:fs";
+import { logger } from "../lib/logger.js";
 
-// Resolve DATA_DIR relative to process.cwd() (workspace root) so the path is
-// identical whether the server runs from the built dist/ bundle or via tsx in tests.
-const DATA_DIR = path.resolve(process.cwd(), "artifacts/data");
+// DATA_DIR must resolve to <repo>/artifacts/data in both environments:
+//   - esbuild bundle: __dirname = artifacts/api-server/dist  → ../../data
+//   - tsx source:     __dirname = artifacts/api-server/src/db → ../../../data
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DATA_DIR = __dirname.includes(`${path.sep}dist`)
+  ? path.resolve(__dirname, "../../data")    // built bundle
+  : path.resolve(__dirname, "../../../data"); // tsx / tests
 
 mkdirSync(DATA_DIR, { recursive: true });
 
-const DB_PATH = path.join(DATA_DIR, "compliance.db");
+export const DB_PATH = path.join(DATA_DIR, "compliance.db");
 
 const db = new Database(DB_PATH);
 
@@ -154,5 +160,37 @@ for (const sql of assessmentsMigrations) {
 try {
   db.exec(`CREATE INDEX IF NOT EXISTS idx_assessments_created ON assessments(created_at DESC)`);
 } catch { /* already exists */ }
+
+// ── Startup log ──────────────────────────────────────────────────────────────
+logger.info({ db_path: DB_PATH }, "SQLite database opened");
+
+// ── DB status helper ─────────────────────────────────────────────────────────
+export interface DbStatusCounts {
+  assessments: number;
+  answers: number;
+  results: number;
+  gaps: number;
+  user_answers: number;
+  checker_sessions: number;
+}
+
+export function getDbStatusCounts(): DbStatusCounts {
+  const count = (table: string): number => {
+    try {
+      const row = db.prepare(`SELECT COUNT(*) as n FROM ${table}`).get() as { n: number };
+      return row.n;
+    } catch {
+      return 0;
+    }
+  };
+  return {
+    assessments: count("assessments"),
+    answers: count("answers"),
+    results: count("results"),
+    gaps: count("gaps"),
+    user_answers: count("user_answers"),
+    checker_sessions: count("checker_sessions"),
+  };
+}
 
 export default db;

@@ -1,7 +1,8 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { randomUUID } from "node:crypto";
-import db from "../db/index.js";
+import db, { getDbStatusCounts } from "../db/index.js";
 import { evaluateAssessment } from "../lib/rules.js";
+import { logger } from "../lib/logger.js";
 import type { IntakeData, QuestionAnswer } from "../types.js";
 
 const router: IRouter = Router();
@@ -59,6 +60,8 @@ router.post("/assessments", (req: Request, res: Response) => {
        VALUES (?, ?, ?, ?, ?, ?, ?)`
     ).run(id, trimmedName, trimmedSector, trimmedSize, trimmedGeo, role_hint ?? null, use_case_summary ?? null);
 
+    logger.info({ route: "POST /assessments", assessment_id: id, sector: trimmedSector, company_size: trimmedSize, geography: trimmedGeo, db_counts: getDbStatusCounts() }, "Assessment created");
+
     res.status(201).json({ id, company_name: trimmedName, sector: trimmedSector, company_size: trimmedSize, geography: trimmedGeo });
   } catch (err) {
     res.status(500).json({ message: "Failed to create assessment", details: [String(err)] });
@@ -104,6 +107,8 @@ router.post("/assessments/:id/answers", (req: Request, res: Response) => {
         insertStmt.run(randomUUID(), id, row.question_id, row.value);
       }
     })(answers);
+
+    logger.info({ route: "POST /assessments/:id/answers", assessment_id: id, answers_saved: answers.length, db_counts: getDbStatusCounts() }, "Answers saved");
 
     res.json({ assessment_id: id, count: answers.length });
   } catch (err) {
@@ -203,6 +208,8 @@ router.post("/assessments/:id/evaluate", (req: Request, res: Response) => {
 
     const saved = db.prepare("SELECT id FROM results WHERE assessment_id = ?").get(id) as { id: string } | undefined;
     const persistedResultId = saved?.id ?? resultId;
+
+    logger.info({ route: "POST /assessments/:id/evaluate", assessment_id: id, role: result.role, risk_category: result.risk_category, gaps_inserted: result.gaps.length, db_counts: getDbStatusCounts() }, "Assessment evaluated");
 
     res.json({
       result_id: persistedResultId,

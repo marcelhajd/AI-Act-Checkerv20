@@ -106,3 +106,21 @@ export function createUserAnswers(payload: unknown): Promise<UserAnswersRecord> 
     body: JSON.stringify({ answers: payload }),
   });
 }
+
+export interface DbStatusResponse {
+  ok: boolean;
+  db_path: string;
+  counts: {
+    assessments: number;
+    answers: number;
+    results: number;
+    gaps: number;
+    user_answers: number;
+    checker_sessions: number;
+  };
+  now: string;
+}
+
+export function getDbStatus(): Promise<DbStatusResponse> {
+  return request<DbStatusResponse>("/debug/db-status");
+}

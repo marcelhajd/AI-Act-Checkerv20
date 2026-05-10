@@ -95,6 +95,15 @@ export default function App() {
         }
       }).catch(() => { /* silently ignore if API unavailable */ });
     }
+
+    // Development-safe DB status check — confirms active DB path and row counts
+    api.getDbStatus()
+      .then((status) => {
+        console.info("[DB] Active database:", status.db_path, "| counts:", status.counts);
+      })
+      .catch(() => {
+        console.warn("[DB] Could not reach /api/debug/db-status — API may be unavailable.");
+      });
   }, []);
 
   // Autosave with 2s debounce whenever intake or answers change (after first mount)
@@ -163,7 +172,9 @@ export default function App() {
       const created = await api.createAssessment(data);
       setAssessmentId(created.id);
       saveAssessmentId(created.id);
-    } catch { /* continue offline */ }
+    } catch {
+      toast.error("Could not create assessment on server. You can continue, but results may not be saved.");
+    }
     setScreen("questionnaire");
     window.scrollTo({ top: 0 });
   }, []);
@@ -183,14 +194,18 @@ export default function App() {
     if (existingUaId) {
       apiSaveAnswers(existingUaId, uaPayload).then((rec) => {
         setPreviousSave({ companyName: intake.company_name, updatedAt: rec.updated_at });
-      }).catch(() => { });
+      }).catch(() => {
+        toast.warning("Auto-save to server unavailable. Local progress only.");
+      });
     } else {
       api.createUserAnswers(uaPayload)
         .then((rec) => {
           storeUAId(rec.id);
           setPreviousSave({ companyName: intake.company_name, updatedAt: rec.updated_at });
         })
-        .catch(() => { });
+        .catch(() => {
+          toast.warning("Auto-save to server unavailable. Local progress only.");
+        });
     }
 
     try {
@@ -209,8 +224,8 @@ export default function App() {
         description: `Persisted to database · ${currentId.slice(0, 8)}…`,
         duration: 4000,
       });
-    } catch (err) {
-      console.warn("API evaluate failed:", err);
+    } catch {
+      toast.error("Could not save to server. Local result shown only.");
     } finally {
       setIsSubmitting(false);
       setScreen("results");
