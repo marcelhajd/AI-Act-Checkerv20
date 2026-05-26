@@ -9,6 +9,7 @@ import { SessionBar } from "./components/SessionBar";
 import { LoginModal } from "./components/LoginModal";
 import { InventoryPage } from "./pages/InventoryPage";
 import { SystemDetailPage } from "./pages/SystemDetailPage";
+import { ReportPage } from "./pages/ReportPage";
 import { evaluateAssessment as evaluateLocal } from "@workspace/compliance-engine";
 import * as api from "./lib/api";
 import { buildPayload, upsertSession, createSession, type CheckerSession } from "./lib/sessions";
@@ -338,6 +339,16 @@ export default function App() {
     window.scrollTo({ top: 0 });
   }, []);
 
+  const handleViewReport = useCallback(() => {
+    setScreen("report");
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  const handleBackFromReport = useCallback(() => {
+    setScreen("system_detail");
+    window.scrollTo({ top: 0 });
+  }, []);
+
   const showSessionBar = screen === "questionnaire" || screen === "results";
 
   return (
@@ -421,6 +432,13 @@ export default function App() {
           onBack={handleBackFromDetail}
           onLogout={handleLogout}
           onRequireReauth={handleRequireReauth}
+          onViewReport={handleViewReport}
+        />
+      )}
+      {screen === "report" && selectedSystemId && (
+        <ReportPage
+          systemId={selectedSystemId}
+          onBack={handleBackFromReport}
         />
       )}
     </>

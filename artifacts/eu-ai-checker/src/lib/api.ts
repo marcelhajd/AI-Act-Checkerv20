@@ -477,6 +477,28 @@ export type RequirementArea =
   | "POST_MARKET_MONITORING"
   | "SERIOUS_INCIDENT_MANAGEMENT";
 
+export interface ArticleRef {
+  articles: string[];
+}
+
+/** EU AI Act article references for each of the 12 readiness requirement areas.
+ *  This mapping is a compliance aid only — verify against the final/current AI Act
+ *  text and applicable guidance before relying on it in legal proceedings. */
+export const AREA_ARTICLE_REFS: Record<RequirementArea, ArticleRef> = {
+  QUALITY_MANAGEMENT_SYSTEM:   { articles: ["Art. 17"] },
+  RISK_MANAGEMENT_SYSTEM:      { articles: ["Art. 9"] },
+  DATA_AND_DATA_GOVERNANCE:    { articles: ["Art. 10"] },
+  HUMAN_OVERSIGHT:             { articles: ["Art. 14"] },
+  TRANSPARENCY:                { articles: ["Art. 13", "Art. 50"] },
+  ACCURACY:                    { articles: ["Art. 15"] },
+  ROBUSTNESS:                  { articles: ["Art. 15"] },
+  CYBERSECURITY:               { articles: ["Art. 15"] },
+  RECORDS_LOGGING:             { articles: ["Art. 12"] },
+  TECHNICAL_DOCUMENTATION:     { articles: ["Art. 11", "Annex IV"] },
+  POST_MARKET_MONITORING:      { articles: ["Art. 72"] },
+  SERIOUS_INCIDENT_MANAGEMENT: { articles: ["Art. 73"] },
+};
+
 export const REQUIREMENT_AREA_LABELS: Record<RequirementArea, string> = {
   QUALITY_MANAGEMENT_SYSTEM: "Quality Management System",
   RISK_MANAGEMENT_SYSTEM: "Risk Management System",

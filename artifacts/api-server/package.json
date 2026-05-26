@@ -16,7 +16,8 @@
     "test:auth": "tsx src/tests/auth.test.ts",
     "test:evidence": "tsx src/tests/evidence.test.ts",
     "test:readiness": "tsx src/tests/readiness.test.ts",
-    "test:action-items": "tsx src/tests/actionItems.test.ts"
+    "test:action-items": "tsx src/tests/actionItems.test.ts",
+    "test:report": "tsx src/tests/report.test.ts"
   },
   "dependencies": {
     "@workspace/api-zod": "workspace:*",

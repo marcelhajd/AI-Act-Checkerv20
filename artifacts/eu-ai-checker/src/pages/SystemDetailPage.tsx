@@ -61,6 +61,7 @@ interface Props {
   onBack: () => void;
   onLogout: () => void;
   onRequireReauth: () => void;
+  onViewReport: () => void;
 }
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
@@ -76,7 +77,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-export function SystemDetailPage({ systemId, onBack, onLogout, onRequireReauth }: Props) {
+export function SystemDetailPage({ systemId, onBack, onLogout, onRequireReauth, onViewReport }: Props) {
   const [system, setSystem] = useState<AISystem | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
@@ -186,13 +187,25 @@ export function SystemDetailPage({ systemId, onBack, onLogout, onRequireReauth }
             Sign out
           </button>
           {!editing && (
-            <button
-              onClick={() => setEditing(true)}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-sans font-medium"
-              style={{ background: "rgba(232,168,56,0.12)", color: "#E8A838", border: "1px solid rgba(232,168,56,0.3)" }}
-            >
-              Edit
-            </button>
+            <>
+              <button
+                onClick={onViewReport}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-sans font-medium"
+                style={{ background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.65)", border: "1px solid rgba(255,255,255,0.1)" }}
+              >
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                  <path d="M8.5 1.5H3a1 1 0 00-1 1v9a1 1 0 001 1h8a1 1 0 001-1v-6M8.5 1.5L12 5M8.5 1.5V5H12" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                Report
+              </button>
+              <button
+                onClick={() => setEditing(true)}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-sans font-medium"
+                style={{ background: "rgba(232,168,56,0.12)", color: "#E8A838", border: "1px solid rgba(232,168,56,0.3)" }}
+              >
+                Edit
+              </button>
+            </>
           )}
           <button
             onClick={onBack}

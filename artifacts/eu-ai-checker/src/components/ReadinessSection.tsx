@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { toast } from "sonner";
 import * as api from "../lib/api";
+import { AREA_ARTICLE_REFS } from "../lib/api";
 import type {
   ReadinessCheck,
   MaturityLevel,
@@ -324,6 +325,16 @@ function CheckCard({ check, evidenceCount, onUpdate }: CheckCardProps) {
             >
               {pc.label}
             </span>
+            {/* Article reference chips */}
+            {AREA_ARTICLE_REFS[check.requirement_area].articles.map((art) => (
+              <span
+                key={art}
+                className="text-xs font-sans px-1.5 py-0.5 rounded-full"
+                style={{ color: "#93C5FD", background: "rgba(59,130,246,0.07)", border: "1px solid rgba(59,130,246,0.18)" }}
+              >
+                {art}
+              </span>
+            ))}
             {/* Evidence count */}
             {evidenceCount > 0 && (
               <span className="text-xs font-sans" style={{ color: "rgba(255,255,255,0.35)" }}>
@@ -459,6 +470,9 @@ export function ReadinessSection({ aiSystemId, onRequireReauth }: Props) {
           <h2 className="text-base font-bold font-sans" style={{ color: "#FFFFFF" }}>AI Act Readiness</h2>
           <p className="text-xs font-sans mt-0.5" style={{ color: "rgba(255,255,255,0.35)" }}>
             12 EU AI Act requirement areas
+          </p>
+          <p className="text-xs font-sans mt-1" style={{ color: "rgba(255,255,255,0.2)" }}>
+            Article references are a compliance aid — verify against current AI Act text.
           </p>
         </div>
         {checks.length > 0 && (
