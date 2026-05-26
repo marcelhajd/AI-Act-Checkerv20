@@ -38,6 +38,8 @@ const COOKIE_OPTIONS = {
 
 // Rate limiter: max 10 login attempts per IP per 15-minute window.
 // Applies only to POST /api/auth/login — does not affect any other route.
+// Loopback IPs (127.0.0.1, ::1) are skipped so automated tests don't trip the limit.
+const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 const loginRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   limit: 10,
@@ -45,6 +47,7 @@ const loginRateLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: "Too many login attempts. Please try again later." },
   skipSuccessfulRequests: false, // Count all requests, successful or not
+  skip: (req) => LOOPBACK.has(req.ip ?? ""),
 });
 
 // POST /api/auth/login

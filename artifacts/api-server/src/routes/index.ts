@@ -9,6 +9,7 @@ import aiSystemsRouter from "./aiSystems.js";
 import authRouter from "./auth.js";
 import evidenceRouter from "./evidence.js";
 import readinessRouter from "./readiness.js";
+import actionItemsRouter from "./actionItems.js";
 import { requireAuth } from "../lib/auth.js";
 
 const router: IRouter = Router();
@@ -26,6 +27,8 @@ router.use("/evidence", requireAuth);
 router.use(evidenceRouter);
 router.use("/readiness", requireAuth);
 router.use(readinessRouter);
+router.use("/action-items", requireAuth);
+router.use(actionItemsRouter);
 router.use(debugRouter);
 
 export default router;

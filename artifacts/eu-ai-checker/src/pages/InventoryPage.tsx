@@ -52,7 +52,7 @@ export function InventoryPage({ onBack, onViewSystem, onLogout, onRequireReauth 
   const load = useCallback(async (f: AISystemFilters) => {
     setLoading(true);
     try {
-      const res = await api.listAISystems(f);
+      const res = await api.listAISystems(f, true);
       setSystems(res.systems);
       setTotal(res.total);
     } catch (err) {
@@ -243,7 +243,7 @@ export function InventoryPage({ onBack, onViewSystem, onLogout, onRequireReauth 
               <table className="w-full" style={{ borderCollapse: "collapse" }}>
                 <thead>
                   <tr style={{ background: "rgba(255,255,255,0.03)", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
-                    {["Name", "Owner", "Status", "EU Nexus", "Role", "Risk Tier", "Next Review", ""].map((h) => (
+                    {["Name", "Owner", "Status", "EU Nexus", "Role", "Risk Tier", "Readiness", "Next Review", ""].map((h) => (
                       <th
                         key={h}
                         className="text-left px-4 py-3 text-xs font-semibold font-sans uppercase tracking-wider"
@@ -303,6 +303,28 @@ export function InventoryPage({ onBack, onViewSystem, onLogout, onRequireReauth 
                             </span>
                           ) : "—"}
                         </td>
+                        <td className="px-4 py-3" style={{ whiteSpace: "nowrap" }}>
+                          {s.readiness_score != null ? (
+                            <div className="flex items-center gap-2">
+                              <div className="w-16 h-1.5 rounded-full" style={{ background: "rgba(255,255,255,0.06)" }}>
+                                <div
+                                  className="h-1.5 rounded-full"
+                                  style={{
+                                    width: `${s.readiness_score}%`,
+                                    background: s.readiness_score >= 75 ? "#6EE7B7" : s.readiness_score >= 40 ? "#FCD34D" : "#FCA5A5",
+                                  }}
+                                />
+                              </div>
+                              <span className="text-xs font-semibold font-mono" style={{
+                                color: s.readiness_score >= 75 ? "#6EE7B7" : s.readiness_score >= 40 ? "#FCD34D" : "#FCA5A5",
+                              }}>
+                                {s.readiness_score}%
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-xs font-sans" style={{ color: "rgba(255,255,255,0.2)" }}>Not started</span>
+                          )}
+                        </td>
                         <td className="px-4 py-3 text-sm font-sans" style={{ color: "rgba(255,255,255,0.5)", whiteSpace: "nowrap" }}>
                           {s.next_review ? new Date(s.next_review).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—"}
                         </td>
@@ -358,6 +380,9 @@ export function InventoryPage({ onBack, onViewSystem, onLogout, onRequireReauth 
                       <span>Role: {(ROLE_LABELS[s.role] ?? s.role) || "—"}</span>
                       <span style={{ color: RISK_COLORS[s.risk_tier] ?? "rgba(255,255,255,0.5)" }}>
                         Risk: {s.risk_tier || "—"}
+                      </span>
+                      <span style={{ color: s.readiness_score != null ? (s.readiness_score >= 75 ? "#6EE7B7" : s.readiness_score >= 40 ? "#FCD34D" : "#FCA5A5") : "rgba(255,255,255,0.2)" }}>
+                        Readiness: {s.readiness_score != null ? `${s.readiness_score}%` : "Not started"}
                       </span>
                     </div>
                     <div className="flex gap-2">

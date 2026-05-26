@@ -151,6 +151,70 @@ function rowToCheck(row: ReadinessRow): ReadinessCheck {
   };
 }
 
+// ── Batch score query (Phase 5b) ──────────────────────────────────────────────
+
+export interface ReadinessScoreSummary {
+  ai_system_id: string;
+  readiness_score: number | null;
+  readiness_missing_count: number;
+  readiness_high_gap_count: number;
+  readiness_critical_gap_count: number;
+}
+
+/**
+ * Returns readiness score summary for each AI system ID that has readiness checks.
+ * Systems with no checks are not included in the returned map.
+ */
+export function batchReadinessScores(systemIds: string[]): Map<string, ReadinessScoreSummary> {
+  const result = new Map<string, ReadinessScoreSummary>();
+  if (systemIds.length === 0) return result;
+
+  const placeholders = systemIds.map(() => "?").join(",");
+  type Row = {
+    ai_system_id: string;
+    total_non_na: number;
+    score_sum: number;
+    missing_count: number;
+    high_gap_count: number;
+    critical_gap_count: number;
+  };
+  const rows = db.prepare(`
+    SELECT
+      ai_system_id,
+      COUNT(CASE WHEN maturity_level != 'NA_NOT_APPLICABLE' THEN 1 END) AS total_non_na,
+      COALESCE(SUM(CASE
+        WHEN maturity_level = 'L5_DOCUMENTED_IMPLEMENTED'               THEN 100
+        WHEN maturity_level = 'L4_DOCUMENTED_IMPLEMENTATION_IN_PROGRESS' THEN 75
+        WHEN maturity_level = 'L3_DOCUMENTED_NOT_IMPLEMENTED'           THEN 50
+        WHEN maturity_level = 'L6_IMPLEMENTED_NOT_DOCUMENTED'           THEN 50
+        WHEN maturity_level = 'L2_DOCUMENTATION_IN_PROGRESS'            THEN 25
+        WHEN maturity_level = 'L1_NOT_DOCUMENTED_NOT_IMPLEMENTED'       THEN 0
+        ELSE 0
+      END), 0) AS score_sum,
+      COUNT(CASE WHEN maturity_level = 'L1_NOT_DOCUMENTED_NOT_IMPLEMENTED' THEN 1 END) AS missing_count,
+      COUNT(CASE
+        WHEN maturity_level NOT IN ('L5_DOCUMENTED_IMPLEMENTED','NA_NOT_APPLICABLE')
+         AND priority = 'high' THEN 1 END) AS high_gap_count,
+      COUNT(CASE
+        WHEN maturity_level NOT IN ('L5_DOCUMENTED_IMPLEMENTED','NA_NOT_APPLICABLE')
+         AND priority = 'critical' THEN 1 END) AS critical_gap_count
+    FROM readiness_checks
+    WHERE ai_system_id IN (${placeholders})
+    GROUP BY ai_system_id
+  `).all(...systemIds) as Row[];
+
+  for (const r of rows) {
+    result.set(r.ai_system_id, {
+      ai_system_id: r.ai_system_id,
+      readiness_score: r.total_non_na > 0 ? Math.round(r.score_sum / r.total_non_na) : null,
+      readiness_missing_count: r.missing_count,
+      readiness_high_gap_count: r.high_gap_count,
+      readiness_critical_gap_count: r.critical_gap_count,
+    });
+  }
+  return result;
+}
+
 // ── Repository ────────────────────────────────────────────────────────────────
 
 export function getReadinessCheck(id: string): ReadinessCheck | null {

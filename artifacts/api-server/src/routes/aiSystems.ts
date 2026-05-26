@@ -13,6 +13,7 @@ import {
   updateAISystem,
   deleteAISystem,
 } from "../db/aiSystems.js";
+import { batchReadinessScores } from "../db/readiness.js";
 const router: IRouter = Router();
 
 // POST /api/ai-systems — create a new AI system record
@@ -28,6 +29,8 @@ router.post("/ai-systems", (req: Request, res: Response) => {
 });
 
 // GET /api/ai-systems — list AI systems (optional filters: status, role, risk_tier)
+// ?include_readiness_score=true adds readiness_score, readiness_missing_count,
+// readiness_high_gap_count, readiness_critical_gap_count to each system.
 router.get("/ai-systems", (req: Request, res: Response) => {
   try {
     const limit = Math.min(Number(req.query.limit ?? 50), 200);
@@ -35,9 +38,30 @@ router.get("/ai-systems", (req: Request, res: Response) => {
     const status = typeof req.query.status === "string" ? req.query.status : undefined;
     const role = typeof req.query.role === "string" ? req.query.role : undefined;
     const risk_tier = typeof req.query.risk_tier === "string" ? req.query.risk_tier : undefined;
+    const includeReadiness = req.query["include_readiness_score"] === "true";
 
     const result = listAISystems({ status, role, risk_tier, limit, offset });
-    res.json(result);
+
+    if (!includeReadiness) {
+      res.json(result);
+      return;
+    }
+
+    const systemIds = result.systems.map((s) => s.id);
+    const scoreMap = batchReadinessScores(systemIds);
+
+    const systems = result.systems.map((s) => {
+      const score = scoreMap.get(s.id);
+      return {
+        ...s,
+        readiness_score: score?.readiness_score ?? null,
+        readiness_missing_count: score?.readiness_missing_count ?? null,
+        readiness_high_gap_count: score?.readiness_high_gap_count ?? null,
+        readiness_critical_gap_count: score?.readiness_critical_gap_count ?? null,
+      };
+    });
+
+    res.json({ ...result, systems });
   } catch (err) {
     res.status(500).json({ error: "Failed to list AI systems", detail: String(err) });
   }

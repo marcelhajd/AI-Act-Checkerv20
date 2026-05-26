@@ -3,3 +3,4 @@
 - [Auth — Phase 3](auth-phase3.md) — MVP single-admin password auth; cookie-parser signed cookies; requireAuth on ai-systems; 16 auth tests; aiSystems.test.ts updated to login first.
 - [Evidence — Phase 4](evidence-phase4.md) — evidence_items table + CRUD API + EvidenceSection UI on SystemDetailPage; 40 evidence tests pass; rate limiter on login (Phase 3b).
 - [Readiness — Phase 5](readiness-phase5.md) — readiness_checks table + CRUD + bootstrap API + ReadinessSection UI; 36 readiness tests pass; 156 total tests green.
+- [Action Plans — Phase 5b+6](action-plans-phase6.md) — inventory readiness scores (batchReadinessScores SQL), action_items table + CRUD + generate-from-readiness; 52 action tests; 208 total green; rate limiter loopback skip added.

@@ -133,6 +133,11 @@ export type AISystemStatus = "planned" | "in_development" | "pilot" | "in_produc
 export type EUNexus = "yes" | "no" | "uncertain";
 
 export interface AISystem {
+  // Phase 5b — optional readiness score fields (present when include_readiness_score=true)
+  readiness_score?: number | null;
+  readiness_missing_count?: number | null;
+  readiness_high_gap_count?: number | null;
+  readiness_critical_gap_count?: number | null;
   id: string;
   name: string;
   owner: string;
@@ -200,11 +205,12 @@ export function createAISystem(input: CreateAISystemInput): Promise<AISystem> {
   });
 }
 
-export function listAISystems(filters?: AISystemFilters): Promise<AISystemListResponse> {
+export function listAISystems(filters?: AISystemFilters, includeReadinessScore = false): Promise<AISystemListResponse> {
   const params = new URLSearchParams();
   if (filters?.status) params.set("status", filters.status);
   if (filters?.role) params.set("role", filters.role);
   if (filters?.risk_tier) params.set("risk_tier", filters.risk_tier);
+  if (includeReadinessScore) params.set("include_readiness_score", "true");
   const qs = params.toString();
   return request<AISystemListResponse>(`/ai-systems${qs ? "?" + qs : ""}`);
 }
@@ -339,6 +345,107 @@ export function updateEvidence(id: string, input: UpdateEvidenceInput): Promise<
 
 export function deleteEvidence(id: string): Promise<void> {
   return request<void>(`/evidence/${id}`, { method: "DELETE" });
+}
+
+// ── Action Items ──────────────────────────────────────────────────────────────
+
+export type ActionItemStatus = "open" | "in_progress" | "blocked" | "completed" | "cancelled";
+export type ActionItemPriority = "critical" | "high" | "medium" | "low";
+export type ActionItemSource = "manual" | "readiness_gap";
+
+export const ACTION_STATUS_LABELS: Record<ActionItemStatus, string> = {
+  open: "Open",
+  in_progress: "In Progress",
+  blocked: "Blocked",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
+
+export const ACTION_PRIORITY_LABELS: Record<ActionItemPriority, string> = {
+  critical: "Critical",
+  high: "High",
+  medium: "Medium",
+  low: "Low",
+};
+
+export interface ActionItem {
+  id: string;
+  ai_system_id: string;
+  readiness_check_id: string | null;
+  readiness_area: string | null;
+  title: string;
+  description: string;
+  assignee: string;
+  due_date: string | null;
+  status: ActionItemStatus;
+  priority: ActionItemPriority;
+  source: ActionItemSource;
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+}
+
+export interface CreateActionItemInput {
+  ai_system_id: string;
+  title: string;
+  description?: string;
+  assignee?: string;
+  due_date?: string | null;
+  status?: ActionItemStatus;
+  priority?: ActionItemPriority;
+  source?: ActionItemSource;
+}
+
+export interface UpdateActionItemInput {
+  title?: string;
+  description?: string;
+  assignee?: string;
+  due_date?: string | null;
+  status?: ActionItemStatus;
+  priority?: ActionItemPriority;
+}
+
+export interface ActionItemListResponse {
+  total: number;
+  items: ActionItem[];
+}
+
+export interface GenerateFromReadinessResponse {
+  created: number;
+  items: ActionItem[];
+}
+
+export function listActionItems(aiSystemId: string): Promise<ActionItemListResponse> {
+  return request<ActionItemListResponse>(`/action-items?ai_system_id=${encodeURIComponent(aiSystemId)}`);
+}
+
+export function getActionItem(id: string): Promise<ActionItem> {
+  return request<ActionItem>(`/action-items/${id}`);
+}
+
+export function createActionItem(input: CreateActionItemInput): Promise<ActionItem> {
+  return request<ActionItem>("/action-items", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateActionItem(id: string, input: UpdateActionItemInput): Promise<ActionItem> {
+  return request<ActionItem>(`/action-items/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteActionItem(id: string): Promise<void> {
+  return request<void>(`/action-items/${id}`, { method: "DELETE" });
+}
+
+export function generateActionsFromReadiness(aiSystemId: string): Promise<GenerateFromReadinessResponse> {
+  return request<GenerateFromReadinessResponse>(
+    `/action-items/generate-from-readiness/${encodeURIComponent(aiSystemId)}`,
+    { method: "POST" },
+  );
 }
 
 // ── Readiness ─────────────────────────────────────────────────────────────────

@@ -181,6 +181,26 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS idx_readiness_ai_system ON readiness_checks(ai_system_id);
+
+  CREATE TABLE IF NOT EXISTS action_items (
+    id TEXT PRIMARY KEY,
+    ai_system_id TEXT NOT NULL REFERENCES ai_systems(id) ON DELETE CASCADE,
+    readiness_check_id TEXT REFERENCES readiness_checks(id) ON DELETE SET NULL,
+    readiness_area TEXT DEFAULT NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    assignee TEXT NOT NULL DEFAULT '',
+    due_date TEXT DEFAULT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    priority TEXT NOT NULL DEFAULT 'medium',
+    source TEXT NOT NULL DEFAULT 'manual',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    completed_at TEXT DEFAULT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_action_items_ai_system ON action_items(ai_system_id);
+  CREATE INDEX IF NOT EXISTS idx_action_items_readiness ON action_items(readiness_check_id);
 `);
 
 // ── Post-schema migrations (idempotent via try/catch) ────────────────────────
@@ -238,6 +258,7 @@ export interface DbStatusCounts {
   checker_sessions: number;
   evidence_items: number;
   readiness_checks: number;
+  action_items: number;
 }
 
 export function getDbStatusCounts(): DbStatusCounts {
@@ -258,6 +279,7 @@ export function getDbStatusCounts(): DbStatusCounts {
     checker_sessions: count("checker_sessions"),
     evidence_items: count("evidence_items"),
     readiness_checks: count("readiness_checks"),
+    action_items: count("action_items"),
   };
 }
 

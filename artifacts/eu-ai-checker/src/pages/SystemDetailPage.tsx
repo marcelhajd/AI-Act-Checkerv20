@@ -4,6 +4,7 @@ import { Logo } from "../components/Logo";
 import { Footer } from "../components/Footer";
 import { EvidenceSection } from "../components/EvidenceSection";
 import { ReadinessSection } from "../components/ReadinessSection";
+import { ActionPlanSection } from "../components/ActionPlanSection";
 import type { AISystem, AISystemStatus, UpdateAISystemInput } from "../lib/api";
 import * as api from "../lib/api";
 
@@ -390,6 +391,9 @@ export function SystemDetailPage({ systemId, onBack, onLogout, onRequireReauth }
 
         {/* Readiness */}
         <ReadinessSection aiSystemId={system.id} onRequireReauth={onRequireReauth} />
+
+        {/* Action Plan */}
+        <ActionPlanSection aiSystemId={system.id} onRequireReauth={onRequireReauth} />
 
         {/* Assessment link */}
         {system.assessment_id && (
