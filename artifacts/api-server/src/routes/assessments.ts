@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import db, { getDbStatusCounts } from "../db/index.js";
 import { evaluateAssessment } from "@workspace/compliance-engine";
 import { logger } from "../lib/logger.js";
+import { requireAuth } from "../lib/auth.js";
 import type { IntakeData, QuestionAnswer } from "@workspace/compliance-engine";
 
 const router: IRouter = Router();
@@ -355,6 +356,52 @@ router.delete("/assessments/:id", (req: Request, res: Response) => {
   }
 });
 
+// ── GET /assessments/recent ───────────────────────────────────────────────────
+// Protected: used by the workspace Link Assessment picker.
+// Returns up to `limit` assessments (default 20) with evaluation status.
+// Must be defined BEFORE /assessments/:id routes so "recent" is not captured as :id.
+router.get("/assessments/recent", requireAuth, (req: Request, res: Response) => {
+  try {
+    const limit = Math.min(Number(req.query["limit"] ?? 20), 100);
+
+    type RecentRow = {
+      id: string;
+      company_name: string;
+      sector: string;
+      company_size: string;
+      created_at: string;
+      role: string | null;
+      risk_category: string | null;
+      confidence: number | null;
+      explanation_summary: string | null;
+    };
+
+    const rows = db.prepare(`
+      SELECT a.id, a.company_name, a.sector, a.company_size, a.created_at,
+             r.role, r.risk_category, r.confidence, r.explanation_summary
+      FROM assessments a
+      LEFT JOIN results r ON r.assessment_id = a.id
+      ORDER BY a.created_at DESC
+      LIMIT ?
+    `).all(limit) as RecentRow[];
+
+    res.json(rows.map((row) => ({
+      assessment_id: row.id,
+      company_name: row.company_name || null,
+      sector: row.sector,
+      company_size: row.company_size,
+      created_at: row.created_at,
+      evaluated: row.role !== null,
+      role: row.role ?? null,
+      risk_category: row.risk_category ?? null,
+      confidence: row.confidence ?? null,
+      explanation_summary: row.explanation_summary ?? null,
+    })));
+  } catch (err) {
+    res.status(500).json({ message: "Failed to list recent assessments", details: [String(err)] });
+  }
+});
+
 // ── GET /assessments ──────────────────────────────────────────────────────────
 router.get("/assessments", (_req: Request, res: Response) => {
   try {
@@ -377,9 +424,9 @@ router.get("/assessments", (_req: Request, res: Response) => {
 });
 
 // ── GET /assessments/:id/classification-preview ───────────────────────────────
-// Used by the Link Assessment wizard to preview before linking.
-// Not auth-protected: assessment IDs are UUIDs and the data returned is non-sensitive.
-router.get("/assessments/:id/classification-preview", (req: Request, res: Response) => {
+// Used by the Link Assessment wizard (workspace) to preview before linking.
+// Protected: endpoint is workspace-only; public checker flow does not use it.
+router.get("/assessments/:id/classification-preview", requireAuth, (req: Request, res: Response) => {
   try {
     const { id } = req.params;
 

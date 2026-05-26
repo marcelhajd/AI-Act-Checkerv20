@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import * as api from "../lib/api";
-import type { AssessmentPreview } from "../lib/api";
+import type { AssessmentPreview, RecentAssessment } from "../lib/api";
 
 const RISK_COLOR: Record<string, string> = {
   Provider: "#10B981",
@@ -18,6 +18,19 @@ const RISK_TIER_COLOR: Record<string, string> = {
   minimal: "#10B981",
 };
 
+const SECTOR_LABELS: Record<string, string> = {
+  employment: "Employment",
+  education: "Education",
+  healthcare: "Healthcare",
+  critical_infrastructure: "Critical Infra.",
+  law_enforcement: "Law Enforcement",
+  migration_border: "Migration / Border",
+  judicial: "Judicial",
+  finance: "Finance",
+  marketing: "Marketing",
+  other: "Other",
+};
+
 interface Props {
   aiSystemId: string;
   currentAssessmentId: string | null;
@@ -30,10 +43,24 @@ export function LinkAssessmentModal({ aiSystemId, currentAssessmentId, onLinked,
   const [preview, setPreview] = useState<AssessmentPreview | null>(null);
   const [validating, setValidating] = useState(false);
   const [linking, setLinking] = useState(false);
+  const [recents, setRecents] = useState<RecentAssessment[]>([]);
+  const [recentsLoading, setRecentsLoading] = useState(true);
 
-  const handleValidate = async () => {
-    const id = assessmentId.trim();
+  useEffect(() => {
+    api.getRecentAssessments(20)
+      .then(setRecents)
+      .catch(() => {})
+      .finally(() => setRecentsLoading(false));
+  }, []);
+
+  const handleValidate = async (idToValidate?: string) => {
+    const id = (idToValidate ?? assessmentId).trim();
     if (!id) return;
+    if (!idToValidate) {
+      // Only update input state when validating from the text field
+    } else {
+      setAssessmentId(id);
+    }
     setValidating(true);
     setPreview(null);
     try {
@@ -44,6 +71,12 @@ export function LinkAssessmentModal({ aiSystemId, currentAssessmentId, onLinked,
     } finally {
       setValidating(false);
     }
+  };
+
+  const handlePickRecent = (recent: RecentAssessment) => {
+    setAssessmentId(recent.assessment_id);
+    setPreview(null);
+    handleValidate(recent.assessment_id);
   };
 
   const handleLink = async () => {
@@ -84,7 +117,7 @@ export function LinkAssessmentModal({ aiSystemId, currentAssessmentId, onLinked,
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div
-        className="w-full max-w-lg rounded-2xl p-6 space-y-5"
+        className="w-full max-w-lg rounded-2xl p-6 space-y-5 max-h-[90vh] overflow-y-auto"
         style={{ background: "#132030", border: "1px solid rgba(255,255,255,0.1)" }}
       >
         {/* Header */}
@@ -94,7 +127,7 @@ export function LinkAssessmentModal({ aiSystemId, currentAssessmentId, onLinked,
               Link Assessment
             </h2>
             <p className="text-xs font-sans mt-1" style={{ color: "rgba(255,255,255,0.4)" }}>
-              Enter the assessment ID from the checker results screen.
+              Pick a recent assessment or enter an ID manually.
             </p>
           </div>
           <button
@@ -106,7 +139,90 @@ export function LinkAssessmentModal({ aiSystemId, currentAssessmentId, onLinked,
           </button>
         </div>
 
-        {/* Input row */}
+        {/* Recent assessments picker */}
+        <div>
+          <p className="text-xs font-semibold font-sans mb-2 uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.35)" }}>
+            Recent Assessments
+          </p>
+          {recentsLoading ? (
+            <p className="text-xs font-sans py-2" style={{ color: "rgba(255,255,255,0.25)" }}>Loading…</p>
+          ) : recents.length === 0 ? (
+            <p className="text-xs font-sans py-2" style={{ color: "rgba(255,255,255,0.25)" }}>No assessments found.</p>
+          ) : (
+            <div
+              className="rounded-xl overflow-hidden"
+              style={{ border: "1px solid rgba(255,255,255,0.08)", maxHeight: 220, overflowY: "auto" }}
+            >
+              {recents.map((r) => {
+                const isSelected = assessmentId.trim() === r.assessment_id;
+                const tierColor = RISK_TIER_COLOR[r.risk_category ?? ""] ?? "#6B7280";
+                return (
+                  <button
+                    key={r.assessment_id}
+                    onClick={() => handlePickRecent(r)}
+                    className="w-full flex items-center gap-3 px-3 py-2.5 text-left"
+                    style={{
+                      background: isSelected ? "rgba(232,168,56,0.1)" : "rgba(255,255,255,0.02)",
+                      borderBottom: "1px solid rgba(255,255,255,0.05)",
+                      borderLeft: isSelected ? "2px solid #E8A838" : "2px solid transparent",
+                      cursor: "pointer",
+                    }}
+                    onMouseEnter={(e) => { if (!isSelected) (e.currentTarget as HTMLElement).style.background = "rgba(255,255,255,0.05)"; }}
+                    onMouseLeave={(e) => { if (!isSelected) (e.currentTarget as HTMLElement).style.background = "rgba(255,255,255,0.02)"; }}
+                  >
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-sans font-medium truncate" style={{ color: "rgba(255,255,255,0.85)" }}>
+                          {r.company_name || "Anonymous"}
+                        </span>
+                        {r.sector && (
+                          <span className="text-xs font-sans flex-shrink-0" style={{ color: "rgba(255,255,255,0.3)" }}>
+                            {SECTOR_LABELS[r.sector] ?? r.sector}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className="text-xs font-sans" style={{ color: "rgba(255,255,255,0.3)" }}>
+                          {new Date(r.created_at).toLocaleDateString()}
+                        </span>
+                        {r.evaluated && r.risk_category && (
+                          <span
+                            className="text-xs font-semibold px-1.5 py-0 rounded capitalize"
+                            style={{ background: tierColor + "22", color: tierColor }}
+                          >
+                            {r.risk_category}
+                          </span>
+                        )}
+                        {r.evaluated && r.role && (
+                          <span className="text-xs font-sans" style={{ color: RISK_COLOR[r.role] ?? "#6B7280" }}>
+                            {r.role}
+                          </span>
+                        )}
+                        {!r.evaluated && (
+                          <span className="text-xs font-sans" style={{ color: "rgba(255,255,255,0.25)" }}>
+                            Not evaluated
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style={{ flexShrink: 0, color: "rgba(255,255,255,0.25)" }}>
+                      <path d="M4 2l4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Divider */}
+        <div className="flex items-center gap-2">
+          <div className="flex-1 h-px" style={{ background: "rgba(255,255,255,0.07)" }} />
+          <span className="text-xs font-sans" style={{ color: "rgba(255,255,255,0.2)" }}>or enter ID manually</span>
+          <div className="flex-1 h-px" style={{ background: "rgba(255,255,255,0.07)" }} />
+        </div>
+
+        {/* Manual input row */}
         <div className="flex gap-2">
           <input
             type="text"
@@ -126,7 +242,7 @@ export function LinkAssessmentModal({ aiSystemId, currentAssessmentId, onLinked,
             }}
           />
           <button
-            onClick={handleValidate}
+            onClick={() => handleValidate()}
             disabled={!assessmentId.trim() || validating}
             className="px-4 py-2 rounded-xl text-sm font-sans font-semibold flex-shrink-0"
             style={{

@@ -684,6 +684,23 @@ export function getAssessmentPreview(assessmentId: string): Promise<AssessmentPr
   return request<AssessmentPreview>(`/assessments/${encodeURIComponent(assessmentId)}/classification-preview`);
 }
 
+export interface RecentAssessment {
+  assessment_id: string;
+  company_name: string | null;
+  sector: string;
+  company_size: string;
+  created_at: string;
+  evaluated: boolean;
+  role: string | null;
+  risk_category: string | null;
+  confidence: number | null;
+  explanation_summary: string | null;
+}
+
+export function getRecentAssessments(limit = 20): Promise<RecentAssessment[]> {
+  return request<RecentAssessment[]>(`/assessments/recent?limit=${limit}`);
+}
+
 // ── Auth ──────────────────────────────────────────────────────────────────────
 
 export interface AuthMeResponse {

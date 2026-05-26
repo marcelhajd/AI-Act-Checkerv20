@@ -159,12 +159,16 @@ function SystemRow({ sys, onView }: { sys: DashboardSystemSummary; onView: (id: 
 export function DashboardPage({ onInventory, onNewAssessment, onViewSystem, onLogout, onRequireReauth }: Props) {
   const [data, setData] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
     try {
       const summary = await api.getDashboardSummary();
       setData(summary);
+      setLastUpdated(new Date());
     } catch (err) {
       if (err instanceof Error && err.message.includes("401")) {
         onRequireReauth();
@@ -173,6 +177,7 @@ export function DashboardPage({ onInventory, onNewAssessment, onViewSystem, onLo
       }
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [onRequireReauth]);
 
@@ -250,21 +255,50 @@ export function DashboardPage({ onInventory, onNewAssessment, onViewSystem, onLo
 
       <main className="flex-1 px-4 sm:px-8 py-8 max-w-6xl mx-auto w-full space-y-8">
         {/* Title */}
-        <div>
-          <div className="flex items-center gap-2 mb-3">
-            <span
-              className="text-xs font-semibold font-sans px-2 py-1 rounded-md"
-              style={{ background: "rgba(232,168,56,0.15)", color: "#E8A838" }}
-            >
-              Workspace
-            </span>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 mb-3">
+              <span
+                className="text-xs font-semibold font-sans px-2 py-1 rounded-md"
+                style={{ background: "rgba(232,168,56,0.15)", color: "#E8A838" }}
+              >
+                Workspace
+              </span>
+            </div>
+            <h1 className="font-sans text-2xl sm:text-3xl font-bold mb-1" style={{ color: "#FFFFFF" }}>
+              Overview
+            </h1>
+            <p className="text-sm font-sans" style={{ color: "rgba(255,255,255,0.4)" }}>
+              EU AI Act compliance status across your AI system portfolio
+            </p>
           </div>
-          <h1 className="font-sans text-2xl sm:text-3xl font-bold mb-1" style={{ color: "#FFFFFF" }}>
-            Overview
-          </h1>
-          <p className="text-sm font-sans" style={{ color: "rgba(255,255,255,0.4)" }}>
-            EU AI Act compliance status across your AI system portfolio
-          </p>
+          <div className="flex flex-col items-end gap-1.5 flex-shrink-0 pt-1">
+            <button
+              onClick={() => load(true)}
+              disabled={loading || refreshing}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-sans font-medium"
+              style={{
+                background: "rgba(255,255,255,0.06)",
+                border: "1px solid rgba(255,255,255,0.1)",
+                color: "rgba(255,255,255,0.6)",
+                cursor: loading || refreshing ? "default" : "pointer",
+              }}
+            >
+              <svg
+                width="12" height="12" viewBox="0 0 12 12" fill="none"
+                style={{ animation: refreshing ? "spin 1s linear infinite" : "none" }}
+              >
+                <path d="M10.5 6A4.5 4.5 0 1 1 6 1.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                <path d="M10.5 1.5v3h-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              {refreshing ? "Refreshing…" : "Refresh"}
+            </button>
+            {lastUpdated && (
+              <span className="text-xs font-sans" style={{ color: "rgba(255,255,255,0.2)" }}>
+                Updated {lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+              </span>
+            )}
+          </div>
         </div>
 
         {loading ? (

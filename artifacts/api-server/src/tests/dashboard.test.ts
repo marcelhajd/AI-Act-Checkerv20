@@ -134,7 +134,9 @@ console.log("\nTC04: Adding a system reflects in total_systems count");
 // ── TC05: Missing assessment → found: false ───────────────────────────────────
 console.log("\nTC05: Missing assessment ID returns found: false");
 {
-  const r = await fetch(`${BASE}/assessments/00000000-0000-0000-0000-000000000000/classification-preview`);
+  const r = await fetch(`${BASE}/assessments/00000000-0000-0000-0000-000000000000/classification-preview`, {
+    headers: { Cookie: cookie },
+  });
   assert(r.status === 200, `Status 200 (got ${r.status})`);
   const body = await r.json() as { found: boolean };
   assert(body.found === false, `found: false for non-existent ID`);
@@ -154,7 +156,9 @@ let tc06Id = "";
   tc06Id = created.id;
   assert(typeof tc06Id === "string" && tc06Id.length > 0, `Got assessment ID: ${tc06Id?.slice(0, 8) ?? "?"}`);
 
-  const r = await fetch(`${BASE}/assessments/${tc06Id}/classification-preview`);
+  const r = await fetch(`${BASE}/assessments/${tc06Id}/classification-preview`, {
+    headers: { Cookie: cookie },
+  });
   assert(r.status === 200, `Status 200 (got ${r.status})`);
   const body = await r.json() as { found: boolean; evaluated: boolean; assessment_id: string };
   assert(body.found === true, `found: true for existing assessment`);
@@ -186,7 +190,9 @@ let tc07Id = "";
     body: JSON.stringify({}),
   });
 
-  const r = await fetch(`${BASE}/assessments/${tc07Id}/classification-preview`);
+  const r = await fetch(`${BASE}/assessments/${tc07Id}/classification-preview`, {
+    headers: { Cookie: cookie },
+  });
   assert(r.status === 200, `Status 200 (got ${r.status})`);
   const body = await r.json() as {
     found: boolean;

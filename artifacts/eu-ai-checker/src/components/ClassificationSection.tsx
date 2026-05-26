@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import * as api from "../lib/api";
+import type { RequirementArea, MaturityLevel, ReadinessCheck } from "../lib/api";
 
 const PRIORITY_COLOR: Record<string, string> = {
   P1: "#DC2626",
@@ -20,6 +21,62 @@ const GAP_STATUS_LABEL: Record<string, string> = {
   partial: "Partial",
   implemented: "Implemented",
 };
+
+// ── Task 5: Gap status bridge ─────────────────────────────────────────────────
+// Build a reverse map from article reference strings → RequirementArea.
+const ARTICLE_TO_AREA: Record<string, RequirementArea> = {};
+for (const [area, { articles }] of Object.entries(api.AREA_ARTICLE_REFS)) {
+  for (const art of articles) {
+    // Normalise "Art. 9" → "Art. 9" (the key we'll match against)
+    ARTICLE_TO_AREA[art] = area as RequirementArea;
+  }
+}
+
+/** Parse "Art. 9 (risk management)" → ["Art. 9"] */
+function parseArticles(stub: string): string[] {
+  const matches = stub.match(/Art\.\s*\d+/g) ?? [];
+  return matches.map((s) => s.replace(/\s+/, " "));
+}
+
+interface InferredStatus {
+  label: string;
+  color: string;
+}
+
+function inferGapStatus(
+  legalBasisStub: string,
+  readinessByArea: Map<RequirementArea, MaturityLevel>
+): InferredStatus | null {
+  const articles = parseArticles(legalBasisStub);
+  for (const art of articles) {
+    const area = ARTICLE_TO_AREA[art];
+    if (area) {
+      const maturity = readinessByArea.get(area);
+      if (maturity) {
+        if (maturity === "L5_DOCUMENTED_IMPLEMENTED") {
+          return { label: "Covered", color: "#10B981" };
+        }
+        if (
+          maturity === "L4_DOCUMENTED_IMPLEMENTATION_IN_PROGRESS" ||
+          maturity === "L3_DOCUMENTED_NOT_IMPLEMENTED" ||
+          maturity === "L6_IMPLEMENTED_NOT_DOCUMENTED"
+        ) {
+          return { label: "In Progress", color: "#F59E0B" };
+        }
+        if (
+          maturity === "L2_DOCUMENTATION_IN_PROGRESS" ||
+          maturity === "L1_NOT_DOCUMENTED_NOT_IMPLEMENTED"
+        ) {
+          return { label: "Open", color: "#EF4444" };
+        }
+        if (maturity === "NA_NOT_APPLICABLE") {
+          return { label: "Not Applicable", color: "#6B7280" };
+        }
+      }
+    }
+  }
+  return null;
+}
 
 function Pill({ label, color, bg }: { label: string; color: string; bg: string }) {
   return (
@@ -44,6 +101,7 @@ export function ClassificationSection({ aiSystemId, onRequireReauth, refreshToke
   const [cl, setCl]       = useState<api.ClassificationResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [readinessByArea, setReadinessByArea] = useState<Map<RequirementArea, MaturityLevel>>(new Map());
 
   useEffect(() => {
     setLoading(true);
@@ -60,8 +118,29 @@ export function ClassificationSection({ aiSystemId, onRequireReauth, refreshToke
       .finally(() => setLoading(false));
   }, [aiSystemId, refreshToken]);
 
+  // Fetch readiness checks when classified, to power the gap status bridge
+  useEffect(() => {
+    if (!cl?.classified) {
+      setReadinessByArea(new Map());
+      return;
+    }
+    api.listReadinessChecks(aiSystemId)
+      .then((resp) => {
+        const map = new Map<RequirementArea, MaturityLevel>();
+        for (const check of resp.checks as ReadinessCheck[]) {
+          map.set(check.requirement_area, check.maturity_level);
+        }
+        setReadinessByArea(map);
+      })
+      .catch(() => {
+        // Non-fatal: bridge just won't show inferred statuses
+        setReadinessByArea(new Map());
+      });
+  }, [aiSystemId, cl?.classified, refreshToken]);
+
   const rules = cl?.triggered_rules ?? [];
   const gaps  = cl?.gaps ?? [];
+  const hasReadiness = readinessByArea.size > 0;
 
   return (
     <div
@@ -205,9 +284,16 @@ export function ClassificationSection({ aiSystemId, onRequireReauth, refreshToke
               {/* Gap controls */}
               {gaps.length > 0 && (
                 <div>
-                  <p className="text-xs font-semibold font-sans mb-2" style={{ color: "rgba(255,255,255,0.5)" }}>
-                    Compliance Gaps ({gaps.length})
-                  </p>
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-xs font-semibold font-sans" style={{ color: "rgba(255,255,255,0.5)" }}>
+                      Compliance Gaps ({gaps.length})
+                    </p>
+                    {hasReadiness && (
+                      <span className="text-xs font-sans" style={{ color: "rgba(255,255,255,0.25)" }}>
+                        Progress inferred from readiness assessment
+                      </span>
+                    )}
+                  </div>
                   <div style={{ overflowX: "auto" }}>
                     <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
                       <thead>
@@ -220,18 +306,27 @@ export function ClassificationSection({ aiSystemId, onRequireReauth, refreshToke
                         </tr>
                       </thead>
                       <tbody>
-                        {gaps.map((g) => (
-                          <tr key={g.control_id} style={{ borderBottom: "1px solid rgba(255,255,255,0.04)" }}>
-                            <td style={{ padding: "7px 8px", color: "rgba(255,255,255,0.75)", fontFamily: "sans-serif" }}>{g.title}</td>
-                            <td style={{ padding: "7px 8px", whiteSpace: "nowrap" }}>
-                              <Pill label={g.priority} color={PRIORITY_COLOR[g.priority] ?? "#6B7280"} bg={(PRIORITY_COLOR[g.priority] ?? "#6B7280") + "18"} />
-                            </td>
-                            <td style={{ padding: "7px 8px", color: "rgba(255,255,255,0.4)", fontFamily: "sans-serif", fontSize: 11 }}>{g.legal_basis_stub || "—"}</td>
-                            <td style={{ padding: "7px 8px", color: "rgba(255,255,255,0.4)", fontFamily: "sans-serif" }}>
-                              {GAP_STATUS_LABEL[g.status] ?? g.status}
-                            </td>
-                          </tr>
-                        ))}
+                        {gaps.map((g) => {
+                          const inferred = hasReadiness ? inferGapStatus(g.legal_basis_stub, readinessByArea) : null;
+                          return (
+                            <tr key={g.control_id} style={{ borderBottom: "1px solid rgba(255,255,255,0.04)" }}>
+                              <td style={{ padding: "7px 8px", color: "rgba(255,255,255,0.75)", fontFamily: "sans-serif" }}>{g.title}</td>
+                              <td style={{ padding: "7px 8px", whiteSpace: "nowrap" }}>
+                                <Pill label={g.priority} color={PRIORITY_COLOR[g.priority] ?? "#6B7280"} bg={(PRIORITY_COLOR[g.priority] ?? "#6B7280") + "18"} />
+                              </td>
+                              <td style={{ padding: "7px 8px", color: "rgba(255,255,255,0.4)", fontFamily: "sans-serif", fontSize: 11 }}>{g.legal_basis_stub || "—"}</td>
+                              <td style={{ padding: "7px 8px", fontFamily: "sans-serif" }}>
+                                {inferred ? (
+                                  <span style={{ color: inferred.color, fontWeight: 600 }}>{inferred.label}</span>
+                                ) : (
+                                  <span style={{ color: "rgba(255,255,255,0.4)" }}>
+                                    {GAP_STATUS_LABEL[g.status] ?? g.status}
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>

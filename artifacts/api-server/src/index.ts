@@ -17,6 +17,16 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   process.exit(1);
 }
 
+// ── SESSION_SECRET warning (Task 6, Phase 10) ─────────────────────────────────
+const sessionSecret = process.env["SESSION_SECRET"];
+const adminPassword = process.env["ADMIN_PASSWORD"];
+if (sessionSecret && adminPassword && sessionSecret === adminPassword) {
+  logger.warn(
+    "SESSION_SECRET equals ADMIN_PASSWORD. " +
+      "Use a separate, randomly generated value for SESSION_SECRET in production."
+  );
+}
+
 // ── Server ────────────────────────────────────────────────────────────────────
 const server = http.createServer(app);
 

@@ -171,7 +171,22 @@ router.get("/ai-systems/:id", (req: Request, res: Response) => {
 // PATCH /api/ai-systems/:id — partial update of an AI system
 router.patch("/ai-systems/:id", (req: Request, res: Response) => {
   try {
-    const system = updateAISystem(req.params.id, req.body);
+    const body = req.body as Record<string, unknown>;
+
+    // Task 3 (Phase 10): validate assessment_id if being set to a non-null value
+    if (body["assessment_id"] !== undefined && body["assessment_id"] !== null) {
+      const aid = String(body["assessment_id"]);
+      const assessment = db.prepare("SELECT id FROM assessments WHERE id = ?").get(aid);
+      if (!assessment) {
+        res.status(400).json({
+          error: "Assessment not found",
+          detail: `No assessment exists with ID: ${aid}`,
+        });
+        return;
+      }
+    }
+
+    const system = updateAISystem(req.params.id, body);
     if (!system) {
       res.status(404).json({ error: "AI system not found" });
       return;
