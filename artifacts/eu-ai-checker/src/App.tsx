@@ -7,6 +7,7 @@ import { ResultsScreen } from "./components/ResultsScreen";
 import { AdminScreen } from "./components/AdminScreen";
 import { SessionBar } from "./components/SessionBar";
 import { LoginModal } from "./components/LoginModal";
+import { DashboardPage } from "./pages/DashboardPage";
 import { InventoryPage } from "./pages/InventoryPage";
 import { SystemDetailPage } from "./pages/SystemDetailPage";
 import { ReportPage } from "./pages/ReportPage";
@@ -297,7 +298,7 @@ export default function App() {
     setIsAuthenticated(true);
     setShowLoginModal(false);
     setSelectedSystemId(null);
-    setScreen("inventory");
+    setScreen("dashboard");
     window.scrollTo({ top: 0 });
   }, []);
 
@@ -313,6 +314,19 @@ export default function App() {
   const handleRequireReauth = useCallback(() => {
     setIsAuthenticated(false);
     setShowLoginModal(true);
+  }, []);
+
+  // Workspace navigation — check auth first, then go to dashboard
+  const handleGoToDashboard = useCallback(async () => {
+    const { authenticated } = await api.getAuthMe();
+    setIsAuthenticated(authenticated);
+    if (authenticated) {
+      setSelectedSystemId(null);
+      setScreen("dashboard");
+      window.scrollTo({ top: 0 });
+    } else {
+      setShowLoginModal(true);
+    }
   }, []);
 
   // Inventory navigation — check auth first
@@ -418,9 +432,19 @@ export default function App() {
           />
         </>
       )}
+      {screen === "dashboard" && (
+        <DashboardPage
+          onInventory={() => { setSelectedSystemId(null); setScreen("inventory"); window.scrollTo({ top: 0 }); }}
+          onNewAssessment={() => { setScreen("welcome"); window.scrollTo({ top: 0 }); }}
+          onViewSystem={handleViewSystem}
+          onLogout={handleLogout}
+          onRequireReauth={handleRequireReauth}
+        />
+      )}
       {screen === "inventory" && (
         <InventoryPage
           onBack={() => { setScreen("welcome"); window.scrollTo({ top: 0 }); }}
+          onDashboard={() => { setScreen("dashboard"); window.scrollTo({ top: 0 }); }}
           onViewSystem={handleViewSystem}
           onLogout={handleLogout}
           onRequireReauth={handleRequireReauth}

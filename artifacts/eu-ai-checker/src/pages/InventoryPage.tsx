@@ -38,12 +38,13 @@ const ROLE_LABELS: Record<string, string> = {
 
 interface Props {
   onBack: () => void;
+  onDashboard: () => void;
   onViewSystem: (id: string) => void;
   onLogout: () => void;
   onRequireReauth: () => void;
 }
 
-export function InventoryPage({ onBack, onViewSystem, onLogout, onRequireReauth }: Props) {
+export function InventoryPage({ onBack, onDashboard, onViewSystem, onLogout, onRequireReauth }: Props) {
   const [systems, setSystems] = useState<AISystem[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -94,6 +95,19 @@ export function InventoryPage({ onBack, onViewSystem, onLogout, onRequireReauth 
       >
         <Logo size="sm" />
         <div className="flex items-center gap-2">
+          <button
+            onClick={onDashboard}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-sans font-medium"
+            style={{ background: "rgba(232,168,56,0.1)", color: "#E8A838", border: "1px solid rgba(232,168,56,0.2)" }}
+          >
+            <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+              <rect x="1" y="1" width="4.5" height="4.5" rx="1" stroke="currentColor" strokeWidth="1.4" />
+              <rect x="7.5" y="1" width="4.5" height="4.5" rx="1" stroke="currentColor" strokeWidth="1.4" />
+              <rect x="1" y="7.5" width="4.5" height="4.5" rx="1" stroke="currentColor" strokeWidth="1.4" />
+              <rect x="7.5" y="7.5" width="4.5" height="4.5" rx="1" stroke="currentColor" strokeWidth="1.4" />
+            </svg>
+            Dashboard
+          </button>
           <button
             onClick={onLogout}
             className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-sans font-medium"

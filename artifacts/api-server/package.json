@@ -18,7 +18,8 @@
     "test:readiness": "tsx src/tests/readiness.test.ts",
     "test:action-items": "tsx src/tests/actionItems.test.ts",
     "test:report": "tsx src/tests/report.test.ts",
-    "test:classification": "tsx src/tests/classification.test.ts"
+    "test:classification": "tsx src/tests/classification.test.ts",
+    "test:dashboard": "tsx src/tests/dashboard.test.ts"
   },
   "dependencies": {
     "@workspace/api-zod": "workspace:*",

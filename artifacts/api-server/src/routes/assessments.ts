@@ -376,6 +376,48 @@ router.get("/assessments", (_req: Request, res: Response) => {
   }
 });
 
+// ── GET /assessments/:id/classification-preview ───────────────────────────────
+// Used by the Link Assessment wizard to preview before linking.
+// Not auth-protected: assessment IDs are UUIDs and the data returned is non-sensitive.
+router.get("/assessments/:id/classification-preview", (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+
+    const assessment = db.prepare("SELECT id FROM assessments WHERE id = ?").get(id);
+    if (!assessment) {
+      res.json({ found: false, evaluated: false });
+      return;
+    }
+
+    type PreviewRow = {
+      role: string;
+      risk_category: string;
+      confidence: number;
+      explanation_summary: string;
+    };
+    const result = db.prepare(
+      "SELECT role, risk_category, confidence, explanation_summary FROM results WHERE assessment_id = ?"
+    ).get(id) as PreviewRow | undefined;
+
+    if (!result) {
+      res.json({ found: true, evaluated: false, assessment_id: id });
+      return;
+    }
+
+    res.json({
+      found: true,
+      evaluated: true,
+      assessment_id: id,
+      role: result.role,
+      risk_category: result.risk_category,
+      confidence: result.confidence,
+      explanation_summary: result.explanation_summary ?? "",
+    });
+  } catch (err) {
+    res.status(500).json({ message: "Failed to fetch classification preview", details: [String(err)] });
+  }
+});
+
 // ── GET /assessments/warmup ───────────────────────────────────────────────────
 // Called by the dashboard keep-alive ping to prevent Autoscale cold starts
 router.get("/warmup", (_req: Request, res: Response) => {

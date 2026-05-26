@@ -36,9 +36,10 @@ function Pill({ label, color, bg }: { label: string; color: string; bg: string }
 interface Props {
   aiSystemId: string;
   onRequireReauth: () => void;
+  refreshToken?: number;
 }
 
-export function ClassificationSection({ aiSystemId, onRequireReauth }: Props) {
+export function ClassificationSection({ aiSystemId, onRequireReauth, refreshToken }: Props) {
   const [open, setOpen]   = useState(false);
   const [cl, setCl]       = useState<api.ClassificationResult | null>(null);
   const [loading, setLoading] = useState(false);
@@ -46,6 +47,7 @@ export function ClassificationSection({ aiSystemId, onRequireReauth }: Props) {
 
   useEffect(() => {
     setLoading(true);
+    setError(null);
     api.getClassification(aiSystemId)
       .then(setCl)
       .catch((err: unknown) => {
@@ -56,7 +58,7 @@ export function ClassificationSection({ aiSystemId, onRequireReauth }: Props) {
         }
       })
       .finally(() => setLoading(false));
-  }, [aiSystemId]);
+  }, [aiSystemId, refreshToken]);
 
   const rules = cl?.triggered_rules ?? [];
   const gaps  = cl?.gaps ?? [];

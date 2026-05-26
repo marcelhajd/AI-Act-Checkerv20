@@ -49,6 +49,6 @@ export interface GapItem {
   answer: AnswerValue;
 }
 
-export type Screen = "welcome" | "intake" | "questionnaire" | "results" | "admin" | "inventory" | "system_detail" | "report";
+export type Screen = "welcome" | "intake" | "questionnaire" | "results" | "admin" | "dashboard" | "inventory" | "system_detail" | "report";
 
 export type RiskLevel = "high" | "uncertain" | "low";

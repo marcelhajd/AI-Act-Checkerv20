@@ -6,6 +6,7 @@ import { EvidenceSection } from "../components/EvidenceSection";
 import { ReadinessSection } from "../components/ReadinessSection";
 import { ActionPlanSection } from "../components/ActionPlanSection";
 import { ClassificationSection } from "../components/ClassificationSection";
+import { LinkAssessmentModal } from "../components/LinkAssessmentModal";
 import type { AISystem, AISystemStatus, UpdateAISystemInput } from "../lib/api";
 import * as api from "../lib/api";
 
@@ -84,6 +85,8 @@ export function SystemDetailPage({ systemId, onBack, onLogout, onRequireReauth, 
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editForm, setEditForm] = useState<UpdateAISystemInput>({});
+  const [showLinkModal, setShowLinkModal] = useState(false);
+  const [classificationRefreshToken, setClassificationRefreshToken] = useState(0);
 
   useEffect(() => {
     setLoading(true);
@@ -401,7 +404,11 @@ export function SystemDetailPage({ systemId, onBack, onLogout, onRequireReauth, 
         )}
 
         {/* Classification */}
-        <ClassificationSection aiSystemId={system.id} onRequireReauth={onRequireReauth} />
+        <ClassificationSection
+          aiSystemId={system.id}
+          onRequireReauth={onRequireReauth}
+          refreshToken={classificationRefreshToken}
+        />
 
         {/* Evidence */}
         <EvidenceSection aiSystemId={system.id} onRequireReauth={onRequireReauth} />
@@ -413,21 +420,53 @@ export function SystemDetailPage({ systemId, onBack, onLogout, onRequireReauth, 
         <ActionPlanSection aiSystemId={system.id} onRequireReauth={onRequireReauth} />
 
         {/* Assessment link */}
-        {system.assessment_id && (
-          <div
-            className="rounded-2xl p-4 flex items-center gap-4"
-            style={{ background: "rgba(232,168,56,0.05)", border: "1px solid rgba(232,168,56,0.15)" }}
-          >
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" style={{ flexShrink: 0, color: "#E8A838" }}>
-              <path d="M9 4H5a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M16 2l2 2-8 8H8v-2l8-8z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            <div>
-              <p className="text-sm font-semibold font-sans" style={{ color: "#E8A838" }}>Linked Assessment</p>
-              <p className="text-xs font-sans font-mono mt-0.5" style={{ color: "rgba(255,255,255,0.35)" }}>
-                {system.assessment_id}
-              </p>
+        <div
+          className="rounded-2xl p-4"
+          style={{ background: "rgba(232,168,56,0.05)", border: "1px solid rgba(232,168,56,0.15)" }}
+        >
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" style={{ flexShrink: 0, color: "#E8A838" }}>
+                <path d="M9 3H5a2 2 0 00-2 2v9a2 2 0 002 2h9a2 2 0 002-2v-4M14 2l2 2-7 7H7v-2l7-7z" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <div>
+                <p className="text-sm font-semibold font-sans" style={{ color: "#E8A838" }}>Linked Assessment</p>
+                {system.assessment_id ? (
+                  <p className="text-xs font-sans font-mono mt-0.5" style={{ color: "rgba(255,255,255,0.35)" }}>
+                    {system.assessment_id}
+                  </p>
+                ) : (
+                  <p className="text-xs font-sans mt-0.5" style={{ color: "rgba(255,255,255,0.3)" }}>
+                    No assessment linked — classification details unavailable
+                  </p>
+                )}
+              </div>
             </div>
+            <button
+              onClick={() => setShowLinkModal(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-sans font-semibold flex-shrink-0"
+              style={{ background: "rgba(232,168,56,0.15)", color: "#E8A838", border: "1px solid rgba(232,168,56,0.3)" }}
+            >
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                <path d="M7.5 4.5L10 2M10 2H7.5M10 2v2.5M4.5 7.5L2 10M2 10h2.5M2 10V7.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              {system.assessment_id ? "Change" : "Link Assessment"}
+            </button>
           </div>
+        </div>
+
+        {/* Link Assessment Modal */}
+        {showLinkModal && (
+          <LinkAssessmentModal
+            aiSystemId={system.id}
+            currentAssessmentId={system.assessment_id ?? null}
+            onLinked={(newId) => {
+              setSystem((prev) => prev ? { ...prev, assessment_id: newId || null } : prev);
+              setClassificationRefreshToken((t) => t + 1);
+              setShowLinkModal(false);
+            }}
+            onClose={() => setShowLinkModal(false)}
+          />
         )}
       </main>
 

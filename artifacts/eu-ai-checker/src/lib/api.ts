@@ -185,6 +185,7 @@ export interface UpdateAISystemInput {
   obligations_note?: string;
   next_review?: string | null;
   review_trigger?: string;
+  assessment_id?: string | null;
 }
 
 export interface AISystemListResponse {
@@ -631,6 +632,56 @@ export interface ClassificationResult {
 
 export function getClassification(aiSystemId: string): Promise<ClassificationResult> {
   return request<ClassificationResult>(`/ai-systems/${encodeURIComponent(aiSystemId)}/classification`);
+}
+
+// ── Dashboard ─────────────────────────────────────────────────────────────────
+
+export interface DashboardSystemSummary {
+  id: string;
+  name: string;
+  owner: string;
+  risk_tier: string;
+  role: string;
+  status: string;
+  created_at?: string;
+  next_review?: string | null;
+}
+
+export interface DashboardSummary {
+  total_systems: number;
+  systems_by_risk_tier: Record<string, number>;
+  systems_by_status: Record<string, number>;
+  systems_by_role: Record<string, number>;
+  average_readiness_score: number | null;
+  systems_without_readiness: number;
+  systems_with_critical_gaps: number;
+  systems_with_high_gaps: number;
+  total_open_actions: number;
+  total_overdue_actions: number;
+  total_evidence_items: number;
+  systems_needing_review_soon: DashboardSystemSummary[];
+  recent_systems: DashboardSystemSummary[];
+  top_risk_systems: DashboardSystemSummary[];
+}
+
+export function getDashboardSummary(): Promise<DashboardSummary> {
+  return request<DashboardSummary>("/dashboard/summary");
+}
+
+// ── Assessment preview (for Link Assessment wizard) ───────────────────────────
+
+export interface AssessmentPreview {
+  found: boolean;
+  evaluated: boolean;
+  assessment_id?: string;
+  role?: string;
+  risk_category?: string;
+  confidence?: number;
+  explanation_summary?: string;
+}
+
+export function getAssessmentPreview(assessmentId: string): Promise<AssessmentPreview> {
+  return request<AssessmentPreview>(`/assessments/${encodeURIComponent(assessmentId)}/classification-preview`);
 }
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
