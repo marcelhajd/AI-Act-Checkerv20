@@ -588,6 +588,51 @@ export function updateReadinessCheck(id: string, input: UpdateReadinessInput): P
   });
 }
 
+// ── Classification ────────────────────────────────────────────────────────────
+
+export interface ClassificationTriggeredRule {
+  rule_id: string;
+  description: string;
+  article_ref: string;
+  outcome: string;
+}
+
+export interface ClassificationGap {
+  control_id: string;
+  title: string;
+  priority: string;
+  legal_basis_stub: string;
+  status: string;
+  evidence_available: boolean;
+  owner_assigned: boolean;
+}
+
+export interface ClassificationReadinessScores {
+  implementation_readiness_pct: number;
+  evidence_completeness_pct: number;
+  ownership_coverage_pct: number;
+}
+
+export interface ClassificationResult {
+  ai_system_id: string;
+  assessment_id: string | null;
+  classified: boolean;
+  result_id?: string;
+  role?: string;
+  risk_category?: string;
+  confidence?: number;
+  explanation_summary?: string;
+  readiness_scores?: ClassificationReadinessScores;
+  triggered_rules?: ClassificationTriggeredRule[];
+  gaps?: ClassificationGap[];
+  saved_at?: string;
+  updated_at?: string;
+}
+
+export function getClassification(aiSystemId: string): Promise<ClassificationResult> {
+  return request<ClassificationResult>(`/ai-systems/${encodeURIComponent(aiSystemId)}/classification`);
+}
+
 // ── Auth ──────────────────────────────────────────────────────────────────────
 
 export interface AuthMeResponse {

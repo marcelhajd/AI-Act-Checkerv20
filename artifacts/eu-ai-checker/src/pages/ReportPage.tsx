@@ -6,6 +6,9 @@ import type {
   EvidenceItem,
   ActionItem,
   RequirementArea,
+  ClassificationResult,
+  ClassificationTriggeredRule,
+  ClassificationGap,
 } from "../lib/api";
 
 // ── Constants ──────────────────────────────────────────────────────────────────
@@ -273,7 +276,129 @@ function SystemProfile({ system }: { system: AISystem }) {
   );
 }
 
-// ── Section 4 — Readiness Assessment ──────────────────────────────────────────
+// ── Section 4 — Classification Result ─────────────────────────────────────────
+
+const CL_PRIORITY_COLOR: Record<string, string> = { P1: "#DC2626", P2: "#D97706", P3: "#6B7280" };
+const CL_RISK_COLOR: Record<string, string> = {
+  prohibited: "#DC2626", high: "#D97706", limited: "#2563EB", minimal: "#059669", unknown: "#6B7280",
+};
+const CL_GAP_STATUS: Record<string, string> = {
+  not_started: "Not Started", partial: "Partial", implemented: "Implemented",
+};
+
+function ClassificationReportSection({ classification }: { classification: ClassificationResult | null }) {
+  const rules = classification?.triggered_rules ?? [];
+  const gaps  = classification?.gaps ?? [];
+
+  if (!classification?.classified) {
+    return (
+      <div style={{ marginBottom: 28 }}>
+        <SectionHeading title="Classification Result" subtitle="No linked classification details are available for this AI system." />
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ marginBottom: 28 }}>
+      <SectionHeading title="Classification Result" />
+
+      {/* Summary metrics */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, marginBottom: 16 }}>
+        {[
+          { label: "Role", value: classification.role ? classification.role.charAt(0).toUpperCase() + classification.role.slice(1) : "—" },
+          {
+            label: "Risk Category",
+            value: classification.risk_category ? classification.risk_category.charAt(0).toUpperCase() + classification.risk_category.slice(1) : "—",
+            color: CL_RISK_COLOR[classification.risk_category ?? ""] ?? "#111827",
+          },
+          { label: "Confidence", value: classification.confidence !== undefined ? `${classification.confidence}%` : "—" },
+        ].map(({ label, value, color }) => (
+          <div key={label} style={{ padding: "8px 12px", background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: 8 }}>
+            <div style={{ fontSize: 9, fontWeight: 700, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 2 }}>{label}</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: color ?? "#111827" }}>{value}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Explanation summary */}
+      {classification.explanation_summary && (
+        <div style={{ background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, padding: "10px 14px", marginBottom: 16 }}>
+          <div style={{ fontSize: 9, fontWeight: 700, color: "#92400E", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 4 }}>Explanation Summary</div>
+          <p style={{ margin: 0, fontSize: 11, color: "#451A03", lineHeight: 1.65 }}>{classification.explanation_summary}</p>
+        </div>
+      )}
+
+      {/* Triggered rules */}
+      {rules.length > 0 && (
+        <div style={{ marginBottom: 16 }}>
+          <div style={{ fontSize: 10, fontWeight: 700, color: "#6B7280", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6 }}>
+            Triggered Rules ({rules.length})
+          </div>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+            <thead>
+              <tr style={{ background: "#F9FAFB" }}>
+                {["Article", "Description", "Outcome"].map((h) => (
+                  <th key={h} style={{ padding: "5px 8px", textAlign: "left", color: "#6B7280", fontWeight: 600, border: "1px solid #E5E7EB" }}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {(rules as ClassificationTriggeredRule[]).map((r, i) => (
+                <tr key={i} style={{ borderBottom: "1px solid #F3F4F6" }}>
+                  <td style={{ padding: "5px 8px", border: "1px solid #E5E7EB", whiteSpace: "nowrap" }}>
+                    <span style={{ fontSize: 10, fontWeight: 700, color: "#1D4ED8", background: "#EFF6FF", padding: "2px 7px", borderRadius: 12 }}>
+                      {r.article_ref}
+                    </span>
+                  </td>
+                  <td style={{ padding: "5px 8px", color: "#374151", border: "1px solid #E5E7EB" }}>{r.description}</td>
+                  <td style={{ padding: "5px 8px", color: "#6B7280", border: "1px solid #E5E7EB" }}>{r.outcome}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Gap controls */}
+      {gaps.length > 0 && (
+        <div>
+          <div style={{ fontSize: 10, fontWeight: 700, color: "#6B7280", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6 }}>
+            Compliance Gaps ({gaps.length})
+          </div>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+            <thead>
+              <tr style={{ background: "#F9FAFB" }}>
+                {["Control", "Priority", "Legal Basis", "Status"].map((h) => (
+                  <th key={h} style={{ padding: "5px 8px", textAlign: "left", color: "#6B7280", fontWeight: 600, border: "1px solid #E5E7EB" }}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {(gaps as ClassificationGap[]).map((g) => (
+                <tr key={g.control_id} style={{ borderBottom: "1px solid #F3F4F6" }}>
+                  <td style={{ padding: "5px 8px", fontWeight: 600, color: "#111827", border: "1px solid #E5E7EB" }}>{g.title}</td>
+                  <td style={{ padding: "5px 8px", border: "1px solid #E5E7EB" }}>
+                    <span style={{ fontSize: 10, fontWeight: 700, color: CL_PRIORITY_COLOR[g.priority] ?? "#6B7280", background: (CL_PRIORITY_COLOR[g.priority] ?? "#6B7280") + "14", padding: "2px 7px", borderRadius: 12 }}>
+                      {g.priority}
+                    </span>
+                  </td>
+                  <td style={{ padding: "5px 8px", color: "#6B7280", border: "1px solid #E5E7EB", fontSize: 10 }}>{g.legal_basis_stub || "—"}</td>
+                  <td style={{ padding: "5px 8px", color: "#6B7280", border: "1px solid #E5E7EB" }}>{CL_GAP_STATUS[g.status] ?? g.status}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {rules.length === 0 && gaps.length === 0 && (
+        <p style={{ margin: 0, fontSize: 11, color: "#9CA3AF" }}>No triggered rules or compliance gaps were recorded for this classification.</p>
+      )}
+    </div>
+  );
+}
+
+// ── Section 5 — Readiness Assessment ──────────────────────────────────────────
 
 function ReadinessSummary({ checks }: { checks: ReadinessCheck[] }) {
   if (checks.length === 0) {
@@ -523,12 +648,13 @@ interface Props {
 }
 
 export function ReportPage({ systemId, onBack }: Props) {
-  const [system,   setSystem]   = useState<AISystem | null>(null);
-  const [checks,   setChecks]   = useState<ReadinessCheck[]>([]);
-  const [evidence, setEvidence] = useState<EvidenceItem[]>([]);
-  const [actions,  setActions]  = useState<ActionItem[]>([]);
-  const [loading,  setLoading]  = useState(true);
-  const [error,    setError]    = useState<string | null>(null);
+  const [system,         setSystem]         = useState<AISystem | null>(null);
+  const [checks,         setChecks]         = useState<ReadinessCheck[]>([]);
+  const [evidence,       setEvidence]       = useState<EvidenceItem[]>([]);
+  const [actions,        setActions]        = useState<ActionItem[]>([]);
+  const [classification, setClassification] = useState<ClassificationResult | null>(null);
+  const [loading,        setLoading]        = useState(true);
+  const [error,          setError]          = useState<string | null>(null);
 
   useEffect(() => {
     setLoading(true);
@@ -537,12 +663,14 @@ export function ReportPage({ systemId, onBack }: Props) {
       api.listReadinessChecks(systemId),
       api.listEvidence(systemId),
       api.listActionItems(systemId),
+      api.getClassification(systemId),
     ])
-      .then(([sys, readiness, ev, act]) => {
+      .then(([sys, readiness, ev, act, cl]) => {
         setSystem(sys);
         setChecks(readiness.checks);
         setEvidence(ev.items);
         setActions(act.items);
+        setClassification(cl);
       })
       .catch((err: unknown) => {
         setError(err instanceof Error ? err.message : "Failed to load report data");
@@ -624,6 +752,9 @@ export function ReportPage({ systemId, onBack }: Props) {
           <ExecSummary system={system} checks={checks} evidence={evidence} actions={actions} />
           <div className="section-break">
             <SystemProfile system={system} />
+          </div>
+          <div className="section-break">
+            <ClassificationReportSection classification={classification} />
           </div>
           <div className="section-break">
             <ReadinessSummary checks={checks} />

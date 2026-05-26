@@ -14,6 +14,7 @@ import {
   deleteAISystem,
 } from "../db/aiSystems.js";
 import { batchReadinessScores } from "../db/readiness.js";
+import db from "../db/index.js";
 const router: IRouter = Router();
 
 // POST /api/ai-systems — create a new AI system record
@@ -64,6 +65,92 @@ router.get("/ai-systems", (req: Request, res: Response) => {
     res.json({ ...result, systems });
   } catch (err) {
     res.status(500).json({ error: "Failed to list AI systems", detail: String(err) });
+  }
+});
+
+// GET /api/ai-systems/:id/classification — fetch linked assessment/result for an AI system
+router.get("/ai-systems/:id/classification", (req: Request, res: Response) => {
+  try {
+    const system = db.prepare("SELECT id, assessment_id FROM ai_systems WHERE id = ?").get(req.params.id) as
+      | { id: string; assessment_id: string | null }
+      | undefined;
+    if (!system) {
+      res.status(404).json({ error: "AI system not found" });
+      return;
+    }
+    if (!system.assessment_id) {
+      res.json({ ai_system_id: system.id, assessment_id: null, classified: false });
+      return;
+    }
+
+    type ResultRow = {
+      id: string;
+      role: string;
+      risk_category: string;
+      confidence: number;
+      explanation_summary: string;
+      readiness_implementation: number;
+      readiness_evidence: number;
+      readiness_ownership: number;
+      triggered_rules_json: string;
+      saved_at: string;
+      updated_at: string;
+    };
+    const result = db.prepare("SELECT * FROM results WHERE assessment_id = ?").get(system.assessment_id) as
+      | ResultRow
+      | undefined;
+    if (!result) {
+      res.json({ ai_system_id: system.id, assessment_id: system.assessment_id, classified: false });
+      return;
+    }
+
+    type GapRow = {
+      control_id: string;
+      title: string;
+      priority: string;
+      legal_basis_stub: string;
+      status: string;
+      evidence_available: number;
+      owner_assigned: number;
+    };
+    const gapRows = db.prepare(
+      `SELECT control_id, title, priority, legal_basis_stub, status, evidence_available, owner_assigned
+       FROM gaps WHERE assessment_id = ? ORDER BY priority ASC`
+    ).all(system.assessment_id) as GapRow[];
+
+    const triggeredRules = (() => {
+      try { return JSON.parse(result.triggered_rules_json ?? "[]") as unknown[]; } catch { return []; }
+    })();
+
+    res.json({
+      ai_system_id: system.id,
+      assessment_id: system.assessment_id,
+      classified: true,
+      result_id: result.id,
+      role: result.role,
+      risk_category: result.risk_category,
+      confidence: result.confidence,
+      explanation_summary: result.explanation_summary ?? "",
+      readiness_scores: {
+        implementation_readiness_pct: result.readiness_implementation,
+        evidence_completeness_pct: result.readiness_evidence,
+        ownership_coverage_pct: result.readiness_ownership,
+      },
+      triggered_rules: triggeredRules,
+      gaps: gapRows.map((g) => ({
+        control_id: g.control_id,
+        title: g.title,
+        priority: g.priority,
+        legal_basis_stub: g.legal_basis_stub,
+        status: g.status,
+        evidence_available: g.evidence_available === 1,
+        owner_assigned: g.owner_assigned === 1,
+      })),
+      saved_at: result.saved_at ?? "",
+      updated_at: result.updated_at ?? "",
+    });
+  } catch (err) {
+    res.status(500).json({ error: "Failed to load classification", detail: String(err) });
   }
 });
 

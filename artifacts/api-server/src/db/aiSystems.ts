@@ -71,6 +71,7 @@ export interface UpdateAISystemInput {
   role?: string;
   risk_tier?: string;
   legal_basis?: string;
+  assessment_id?: string | null;
   obligations_assessed?: boolean;
   obligations_note?: string;
   next_review?: string | null;
@@ -210,6 +211,7 @@ export function updateAISystem(id: string, input: unknown): AISystem | null {
   if (body.role !== undefined) { updates.push("role = ?"); params.push(body.role.trim()); }
   if (body.risk_tier !== undefined) { updates.push("risk_tier = ?"); params.push(body.risk_tier.trim()); }
   if (body.legal_basis !== undefined) { updates.push("legal_basis = ?"); params.push(body.legal_basis.trim()); }
+  if (body.assessment_id !== undefined) { updates.push("assessment_id = ?"); params.push(body.assessment_id ?? null); }
   if (body.obligations_assessed !== undefined) { updates.push("obligations_assessed = ?"); params.push(body.obligations_assessed ? 1 : 0); }
   if (body.obligations_note !== undefined) { updates.push("obligations_note = ?"); params.push(body.obligations_note.trim()); }
   if (body.next_review !== undefined) { updates.push("next_review = ?"); params.push(body.next_review ?? null); }

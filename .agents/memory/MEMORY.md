@@ -5,3 +5,4 @@
 - [Readiness — Phase 5](readiness-phase5.md) — readiness_checks table + CRUD + bootstrap API + ReadinessSection UI; 36 readiness tests pass; 156 total tests green.
 - [Action Plans — Phase 5b+6](action-plans-phase6.md) — inventory readiness scores (batchReadinessScores SQL), action_items table + CRUD + generate-from-readiness; 52 action tests; 208 total green; rate limiter loopback skip added.
 - [Article Refs + Report — Phase 5c+7](article-report-phase7.md) — AREA_ARTICLE_REFS constant, article chips on readiness cards, ReportPage print-friendly HTML, Print/PDF button; 47 report tests; 255 total green.
+- [Classification Integration — Phase 8](classification-phase8.md) — GET /ai-systems/:id/classification endpoint; ClassificationSection on SystemDetailPage; ClassificationReportSection in report; assessment_id added to UpdateAISystemInput; ~28 classification tests; 283 total green.

@@ -5,6 +5,7 @@ import { Footer } from "../components/Footer";
 import { EvidenceSection } from "../components/EvidenceSection";
 import { ReadinessSection } from "../components/ReadinessSection";
 import { ActionPlanSection } from "../components/ActionPlanSection";
+import { ClassificationSection } from "../components/ClassificationSection";
 import type { AISystem, AISystemStatus, UpdateAISystemInput } from "../lib/api";
 import * as api from "../lib/api";
 
@@ -398,6 +399,9 @@ export function SystemDetailPage({ systemId, onBack, onLogout, onRequireReauth, 
             </ol>
           </div>
         )}
+
+        {/* Classification */}
+        <ClassificationSection aiSystemId={system.id} onRequireReauth={onRequireReauth} />
 
         {/* Evidence */}
         <EvidenceSection aiSystemId={system.id} onRequireReauth={onRequireReauth} />
