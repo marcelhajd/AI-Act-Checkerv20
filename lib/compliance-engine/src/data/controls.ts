@@ -1,4 +1,4 @@
-import type { Control } from "../types";
+import type { Control } from "../types.js";
 
 export const CONTROLS: Control[] = [
   {

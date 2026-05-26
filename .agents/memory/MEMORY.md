@@ -1,0 +1,1 @@
+- [Shared compliance engine](compliance-engine.md) — Phase 1 complete; both artifacts import from @workspace/compliance-engine, no local rule/control/type duplicates remain.

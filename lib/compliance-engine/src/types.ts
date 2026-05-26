@@ -13,6 +13,24 @@ export interface QuestionAnswer {
   value: string;
 }
 
+export type QuestionType = "text" | "single_choice" | "multi_choice" | "yes_no_partial";
+
+export interface QuestionOption {
+  value: string;
+  label: string;
+  description?: string;
+}
+
+export interface Question {
+  id: string;
+  text: string;
+  subtext?: string;
+  type: QuestionType;
+  options?: QuestionOption[];
+  articleRef?: string;
+  skipIf?: { question_id: string; values: string[] };
+}
+
 export interface TriggeredRule {
   rule_id: string;
   description: string;

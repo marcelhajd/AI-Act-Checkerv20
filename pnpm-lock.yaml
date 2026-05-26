@@ -169,6 +169,9 @@ importers:
       '@workspace/api-zod':
         specifier: workspace:*
         version: link:../../lib/api-zod
+      '@workspace/compliance-engine':
+        specifier: workspace:*
+        version: link:../../lib/compliance-engine
       '@workspace/db':
         specifier: workspace:*
         version: link:../../lib/db
@@ -348,6 +351,9 @@ importers:
       '@workspace/api-client-react':
         specifier: workspace:*
         version: link:../../lib/api-client-react
+      '@workspace/compliance-engine':
+        specifier: workspace:*
+        version: link:../../lib/compliance-engine
       class-variance-authority:
         specifier: 'catalog:'
         version: 0.7.1
@@ -621,6 +627,12 @@ importers:
       zod:
         specifier: 'catalog:'
         version: 3.25.76
+
+  lib/compliance-engine:
+    devDependencies:
+      tsx:
+        specifier: 'catalog:'
+        version: 4.21.0
 
   lib/db:
     dependencies:

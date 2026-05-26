@@ -6,7 +6,7 @@ import { QuestionnaireScreen } from "./components/QuestionnaireScreen";
 import { ResultsScreen } from "./components/ResultsScreen";
 import { AdminScreen } from "./components/AdminScreen";
 import { SessionBar } from "./components/SessionBar";
-import { evaluateAssessment as evaluateLocal } from "./lib/rules";
+import { evaluateAssessment as evaluateLocal } from "@workspace/compliance-engine";
 import * as api from "./lib/api";
 import { buildPayload, upsertSession, createSession, type CheckerSession } from "./lib/sessions";
 import {

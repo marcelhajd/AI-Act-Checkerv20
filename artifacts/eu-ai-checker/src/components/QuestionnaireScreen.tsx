@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { QUESTIONS } from "../data/questions";
+import { QUESTIONS } from "@workspace/compliance-engine";
 import { Logo } from "./Logo";
 import { Footer } from "./Footer";
 import type { QuestionAnswer, Question } from "../types";

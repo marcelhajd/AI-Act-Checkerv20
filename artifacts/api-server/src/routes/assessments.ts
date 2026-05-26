@@ -1,9 +1,9 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { randomUUID } from "node:crypto";
 import db, { getDbStatusCounts } from "../db/index.js";
-import { evaluateAssessment } from "../lib/rules.js";
+import { evaluateAssessment } from "@workspace/compliance-engine";
 import { logger } from "../lib/logger.js";
-import type { IntakeData, QuestionAnswer } from "../types.js";
+import type { IntakeData, QuestionAnswer } from "@workspace/compliance-engine";
 
 const router: IRouter = Router();
 

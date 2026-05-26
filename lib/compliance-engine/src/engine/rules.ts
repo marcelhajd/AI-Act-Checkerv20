@@ -7,8 +7,8 @@ import type {
   EvaluationResult,
   GapControl,
   ReadinessScores,
-} from "../types";
-import { CONTROLS } from "../data/controls";
+} from "../types.js";
+import { CONTROLS } from "../data/controls.js";
 
 function getAnswer(answers: QuestionAnswer[], question_id: string): string {
   return answers.find((a) => a.question_id === question_id)?.value ?? "";
@@ -123,6 +123,7 @@ function determineRiskCategory(intake: IntakeData, answers: QuestionAnswer[]): {
   const rules: TriggeredRule[] = [];
   let risk_category: RiskCategory = "minimal";
 
+  // D1 resolution: "finance" is included — Annex III covers credit/insurance decisions.
   const HIGH_RISK_SECTORS = [
     "employment",
     "education",
@@ -190,7 +191,9 @@ function determineRiskCategory(intake: IntakeData, answers: QuestionAnswer[]): {
     }
   }
 
-  // Limited risk rules apply independently — even for high-risk systems
+  // D3 resolution: limited-risk / transparency rules fire regardless of high-risk or prohibited
+  // classification. Article 50 transparency obligations apply in parallel with Annex III obligations.
+  // The rule is added to triggered_rules but does NOT upgrade the category when already high/prohibited.
   if (transparency === "no" && aiFunction !== "automated_decision") {
     rules.push({
       rule_id: "RISK-L01",
@@ -221,6 +224,7 @@ function determineRiskCategory(intake: IntakeData, answers: QuestionAnswer[]): {
     if (risk_category === "minimal") risk_category = "limited";
   }
 
+  // D3 resolution: RISK-L04 (marketing sector rule) included — was absent from backend.
   if (
     intake.sector === "marketing" &&
     (aiFunction === "monitoring" || aiFunction === "content_generation" || aiFunction === "recommendation")
@@ -246,6 +250,8 @@ function determineRiskCategory(intake: IntakeData, answers: QuestionAnswer[]): {
   return { risk_category, rules };
 }
 
+// D2 resolution: "unsure" answers score +0.5 (partial credit), matching frontend behaviour.
+// This is more nuanced than the backend's binary 0/1 scoring and better reflects genuine uncertainty.
 function computeConfidence(answers: QuestionAnswer[]): number {
   const keyQuestions = [
     "role_hint",
@@ -355,6 +361,8 @@ function getApplicableControls(role: AIRole, risk_category: RiskCategory) {
   );
 }
 
+// D4 resolution: full human-readable sector label map from frontend — more user-friendly than
+// raw sector.replace(/_/g, " ").
 function buildExplanationSummary(
   role: AIRole,
   risk_category: RiskCategory,

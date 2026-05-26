@@ -1,5 +1,5 @@
-import { evaluateAssessment } from "../lib/rules.js";
-import type { IntakeData, QuestionAnswer } from "../types.js";
+import { evaluateAssessment } from "@workspace/compliance-engine";
+import type { IntakeData, QuestionAnswer } from "@workspace/compliance-engine";
 
 interface TestCase {
   name: string;
