@@ -8,6 +8,7 @@ import debugRouter from "./debug.js";
 import aiSystemsRouter from "./aiSystems.js";
 import authRouter from "./auth.js";
 import evidenceRouter from "./evidence.js";
+import readinessRouter from "./readiness.js";
 import { requireAuth } from "../lib/auth.js";
 
 const router: IRouter = Router();
@@ -18,12 +19,13 @@ router.use(authRouter);
 router.use(assessmentsRouter);
 router.use(sessionsRouter);
 router.use(userAnswersRouter);
-// Guard: runs requireAuth only for paths starting with /ai-systems or /evidence
-// so public routes (/assessments, /sessions, /healthz, etc.) are unaffected
+// Path-scoped auth guards — only run requireAuth for matching prefixes
 router.use("/ai-systems", requireAuth);
 router.use(aiSystemsRouter);
 router.use("/evidence", requireAuth);
 router.use(evidenceRouter);
+router.use("/readiness", requireAuth);
+router.use(readinessRouter);
 router.use(debugRouter);
 
 export default router;

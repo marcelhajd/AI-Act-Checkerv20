@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Logo } from "../components/Logo";
 import { Footer } from "../components/Footer";
 import { EvidenceSection } from "../components/EvidenceSection";
+import { ReadinessSection } from "../components/ReadinessSection";
 import type { AISystem, AISystemStatus, UpdateAISystemInput } from "../lib/api";
 import * as api from "../lib/api";
 
@@ -386,6 +387,9 @@ export function SystemDetailPage({ systemId, onBack, onLogout, onRequireReauth }
 
         {/* Evidence */}
         <EvidenceSection aiSystemId={system.id} onRequireReauth={onRequireReauth} />
+
+        {/* Readiness */}
+        <ReadinessSection aiSystemId={system.id} onRequireReauth={onRequireReauth} />
 
         {/* Assessment link */}
         {system.assessment_id && (

@@ -2,3 +2,4 @@
 - [AI System Inventory — Phase 2](ai-inventory-phase2.md) — ai_systems table + CRUD API + Inventory/Detail screens; all 32 new tests pass.
 - [Auth — Phase 3](auth-phase3.md) — MVP single-admin password auth; cookie-parser signed cookies; requireAuth on ai-systems; 16 auth tests; aiSystems.test.ts updated to login first.
 - [Evidence — Phase 4](evidence-phase4.md) — evidence_items table + CRUD API + EvidenceSection UI on SystemDetailPage; 40 evidence tests pass; rate limiter on login (Phase 3b).
+- [Readiness — Phase 5](readiness-phase5.md) — readiness_checks table + CRUD + bootstrap API + ReadinessSection UI; 36 readiness tests pass; 156 total tests green.

@@ -162,6 +162,25 @@ db.exec(`
 
   CREATE INDEX IF NOT EXISTS idx_evidence_ai_system ON evidence_items(ai_system_id);
   CREATE INDEX IF NOT EXISTS idx_evidence_status ON evidence_items(status);
+
+  CREATE TABLE IF NOT EXISTS readiness_checks (
+    id TEXT PRIMARY KEY,
+    ai_system_id TEXT NOT NULL REFERENCES ai_systems(id) ON DELETE CASCADE,
+    requirement_area TEXT NOT NULL,
+    maturity_level TEXT NOT NULL DEFAULT 'L1_NOT_DOCUMENTED_NOT_IMPLEMENTED',
+    perceived_difficulty TEXT DEFAULT NULL,
+    evidence_status TEXT NOT NULL DEFAULT 'none',
+    gap_description TEXT NOT NULL DEFAULT '',
+    recommended_action TEXT NOT NULL DEFAULT '',
+    owner TEXT NOT NULL DEFAULT '',
+    target_date TEXT DEFAULT NULL,
+    priority TEXT NOT NULL DEFAULT 'medium',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(ai_system_id, requirement_area)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_readiness_ai_system ON readiness_checks(ai_system_id);
 `);
 
 // ── Post-schema migrations (idempotent via try/catch) ────────────────────────
@@ -218,6 +237,7 @@ export interface DbStatusCounts {
   user_answers: number;
   checker_sessions: number;
   evidence_items: number;
+  readiness_checks: number;
 }
 
 export function getDbStatusCounts(): DbStatusCounts {
@@ -237,6 +257,7 @@ export function getDbStatusCounts(): DbStatusCounts {
     user_answers: count("user_answers"),
     checker_sessions: count("checker_sessions"),
     evidence_items: count("evidence_items"),
+    readiness_checks: count("readiness_checks"),
   };
 }
 

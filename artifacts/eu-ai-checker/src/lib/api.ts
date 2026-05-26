@@ -341,6 +341,124 @@ export function deleteEvidence(id: string): Promise<void> {
   return request<void>(`/evidence/${id}`, { method: "DELETE" });
 }
 
+// ── Readiness ─────────────────────────────────────────────────────────────────
+
+export type MaturityLevel =
+  | "L1_NOT_DOCUMENTED_NOT_IMPLEMENTED"
+  | "L2_DOCUMENTATION_IN_PROGRESS"
+  | "L3_DOCUMENTED_NOT_IMPLEMENTED"
+  | "L4_DOCUMENTED_IMPLEMENTATION_IN_PROGRESS"
+  | "L5_DOCUMENTED_IMPLEMENTED"
+  | "L6_IMPLEMENTED_NOT_DOCUMENTED"
+  | "NA_NOT_APPLICABLE";
+
+export type ReadinessDifficulty = "high" | "medium" | "low";
+export type ReadinessEvidenceStatus = "none" | "partial" | "sufficient" | "not_applicable";
+export type ReadinessPriority = "critical" | "high" | "medium" | "low";
+
+export type RequirementArea =
+  | "QUALITY_MANAGEMENT_SYSTEM"
+  | "RISK_MANAGEMENT_SYSTEM"
+  | "DATA_AND_DATA_GOVERNANCE"
+  | "HUMAN_OVERSIGHT"
+  | "TRANSPARENCY"
+  | "ACCURACY"
+  | "ROBUSTNESS"
+  | "CYBERSECURITY"
+  | "RECORDS_LOGGING"
+  | "TECHNICAL_DOCUMENTATION"
+  | "POST_MARKET_MONITORING"
+  | "SERIOUS_INCIDENT_MANAGEMENT";
+
+export const REQUIREMENT_AREA_LABELS: Record<RequirementArea, string> = {
+  QUALITY_MANAGEMENT_SYSTEM: "Quality Management System",
+  RISK_MANAGEMENT_SYSTEM: "Risk Management System",
+  DATA_AND_DATA_GOVERNANCE: "Data & Data Governance",
+  HUMAN_OVERSIGHT: "Human Oversight",
+  TRANSPARENCY: "Transparency",
+  ACCURACY: "Accuracy",
+  ROBUSTNESS: "Robustness",
+  CYBERSECURITY: "Cybersecurity",
+  RECORDS_LOGGING: "Records & Logging",
+  TECHNICAL_DOCUMENTATION: "Technical Documentation",
+  POST_MARKET_MONITORING: "Post-Market Monitoring",
+  SERIOUS_INCIDENT_MANAGEMENT: "Serious Incident Management",
+};
+
+export const MATURITY_LABELS: Record<MaturityLevel, string> = {
+  L1_NOT_DOCUMENTED_NOT_IMPLEMENTED: "L1 — Not Documented / Not Implemented",
+  L2_DOCUMENTATION_IN_PROGRESS: "L2 — Documentation in Progress",
+  L3_DOCUMENTED_NOT_IMPLEMENTED: "L3 — Documented, Not Implemented",
+  L4_DOCUMENTED_IMPLEMENTATION_IN_PROGRESS: "L4 — Implementation in Progress",
+  L5_DOCUMENTED_IMPLEMENTED: "L5 — Documented & Implemented",
+  L6_IMPLEMENTED_NOT_DOCUMENTED: "L6 — Implemented, Not Documented",
+  NA_NOT_APPLICABLE: "N/A — Not Applicable",
+};
+
+export const MATURITY_SCORE: Record<MaturityLevel, number | null> = {
+  L1_NOT_DOCUMENTED_NOT_IMPLEMENTED: 0,
+  L2_DOCUMENTATION_IN_PROGRESS: 25,
+  L3_DOCUMENTED_NOT_IMPLEMENTED: 50,
+  L4_DOCUMENTED_IMPLEMENTATION_IN_PROGRESS: 75,
+  L5_DOCUMENTED_IMPLEMENTED: 100,
+  L6_IMPLEMENTED_NOT_DOCUMENTED: 50,
+  NA_NOT_APPLICABLE: null, // excluded from denominator
+};
+
+export interface ReadinessCheck {
+  id: string;
+  ai_system_id: string;
+  requirement_area: RequirementArea;
+  maturity_level: MaturityLevel;
+  perceived_difficulty: ReadinessDifficulty | null;
+  evidence_status: ReadinessEvidenceStatus;
+  gap_description: string;
+  recommended_action: string;
+  owner: string;
+  target_date: string | null;
+  priority: ReadinessPriority;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UpdateReadinessInput {
+  maturity_level?: MaturityLevel;
+  perceived_difficulty?: ReadinessDifficulty | null;
+  evidence_status?: ReadinessEvidenceStatus;
+  gap_description?: string;
+  recommended_action?: string;
+  owner?: string;
+  target_date?: string | null;
+  priority?: ReadinessPriority;
+}
+
+export interface ReadinessListResponse {
+  total: number;
+  checks: ReadinessCheck[];
+}
+
+export interface ReadinessBootstrapResponse {
+  total: number;
+  checks: ReadinessCheck[];
+}
+
+export function listReadinessChecks(aiSystemId: string): Promise<ReadinessListResponse> {
+  return request<ReadinessListResponse>(`/readiness?ai_system_id=${encodeURIComponent(aiSystemId)}`);
+}
+
+export function bootstrapReadiness(aiSystemId: string): Promise<ReadinessBootstrapResponse> {
+  return request<ReadinessBootstrapResponse>(`/readiness/bootstrap/${encodeURIComponent(aiSystemId)}`, {
+    method: "POST",
+  });
+}
+
+export function updateReadinessCheck(id: string, input: UpdateReadinessInput): Promise<ReadinessCheck> {
+  return request<ReadinessCheck>(`/readiness/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
 // ── Auth ──────────────────────────────────────────────────────────────────────
 
 export interface AuthMeResponse {
