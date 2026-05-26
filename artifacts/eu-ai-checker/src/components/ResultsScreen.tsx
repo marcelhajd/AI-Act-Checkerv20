@@ -2,8 +2,10 @@ import { useState } from "react";
 import { toast } from "sonner";
 import type { EvaluationResult, AIRole, RiskCategory, GapControl } from "../types";
 import { generatePDFReport } from "../lib/pdfExport";
-import { saveEmail } from "../lib/api";
+import { saveEmail, createAISystem } from "../lib/api";
+import type { CreateAISystemInput } from "../lib/api";
 import { EmailCaptureModal } from "./EmailCaptureModal";
+import { SaveSystemModal } from "./SaveSystemModal";
 import { Logo } from "./Logo";
 import { Footer } from "./Footer";
 
@@ -59,14 +61,18 @@ export function ResultsScreen({
   assessmentId,
   onRestart,
   onBackToQuestionnaire,
+  onGoToInventory,
 }: {
   result: EvaluationResult;
   assessmentId?: string | null;
   onRestart: () => void;
   onBackToQuestionnaire: () => void;
+  onGoToInventory?: () => void;
 }) {
   const [generating, setGenerating] = useState(false);
   const [showEmailModal, setShowEmailModal] = useState(false);
+  const [showSaveModal, setShowSaveModal] = useState(false);
+  const [savedSystemId, setSavedSystemId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"overview" | "checklist" | "gaps" | "rules">("overview");
 
   const roleMeta = ROLE_META[result.role];
@@ -111,6 +117,16 @@ export function ResultsScreen({
     triggerPDFDownload();
   };
 
+  const handleSaveSystemConfirm = async (input: CreateAISystemInput) => {
+    const system = await createAISystem(input);
+    setSavedSystemId(system.id);
+    setShowSaveModal(false);
+    toast.success(`"${system.name}" saved to inventory`, {
+      description: "View it in your AI System Inventory",
+      duration: 5000,
+    });
+  };
+
   const dateStr = new Date().toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
@@ -123,6 +139,14 @@ export function ResultsScreen({
         <EmailCaptureModal
           onConfirm={handleEmailConfirm}
           onClose={() => setShowEmailModal(false)}
+        />
+      )}
+      {showSaveModal && (
+        <SaveSystemModal
+          result={result}
+          assessmentId={assessmentId ?? null}
+          onConfirm={handleSaveSystemConfirm}
+          onClose={() => setShowSaveModal(false)}
         />
       )}
       <header
@@ -148,6 +172,19 @@ export function ResultsScreen({
             </svg>
             Edit Answers
           </button>
+          {onGoToInventory && (
+            <button
+              onClick={onGoToInventory}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-sans font-medium transition-all"
+              style={{
+                background: "rgba(255,255,255,0.07)",
+                color: "rgba(255,255,255,0.65)",
+                border: "1px solid rgba(255,255,255,0.12)",
+              }}
+            >
+              Inventory
+            </button>
+          )}
           <button
             onClick={onRestart}
             className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-sans font-medium transition-all"
@@ -426,6 +463,46 @@ export function ResultsScreen({
               </div>
             ))}
           </div>
+        )}
+
+        {/* Save as AI System */}
+        {savedSystemId ? (
+          <div
+            className="rounded-xl p-4 flex items-center gap-3"
+            style={{ background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.25)" }}
+          >
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" style={{ flexShrink: 0, color: "#6EE7B7" }}>
+              <path d="M15 5L7 13L3 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <div className="flex-1">
+              <p className="text-sm font-semibold font-sans" style={{ color: "#6EE7B7" }}>Saved to AI System Inventory</p>
+              <p className="text-xs font-sans mt-0.5" style={{ color: "rgba(255,255,255,0.4)" }}>This assessment is now tracked in your workspace.</p>
+            </div>
+            {onGoToInventory && (
+              <button
+                onClick={onGoToInventory}
+                className="flex-shrink-0 text-xs font-semibold font-sans px-3 py-1.5 rounded-lg"
+                style={{ background: "rgba(16,185,129,0.15)", color: "#6EE7B7", border: "1px solid rgba(16,185,129,0.3)" }}
+              >
+                View Inventory
+              </button>
+            )}
+          </div>
+        ) : (
+          <button
+            onClick={() => setShowSaveModal(true)}
+            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-sans font-semibold text-sm transition-all"
+            style={{
+              background: "rgba(255,255,255,0.04)",
+              color: "rgba(255,255,255,0.7)",
+              border: "1px solid rgba(255,255,255,0.1)",
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+            Save to AI System Inventory
+          </button>
         )}
 
         <div className="flex flex-col sm:flex-row gap-4 pt-2">

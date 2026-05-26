@@ -1,1 +1,2 @@
 - [Shared compliance engine](compliance-engine.md) — Phase 1 complete; both artifacts import from @workspace/compliance-engine, no local rule/control/type duplicates remain.
+- [AI System Inventory — Phase 2](ai-inventory-phase2.md) — ai_systems table + CRUD API + Inventory/Detail screens; all 32 new tests pass.

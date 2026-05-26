@@ -122,6 +122,28 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS idx_user_answers_updated ON user_answers(updated_at DESC);
+
+  CREATE TABLE IF NOT EXISTS ai_systems (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    owner TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'planned',
+    eu_nexus TEXT NOT NULL DEFAULT 'uncertain',
+    role TEXT NOT NULL DEFAULT '',
+    risk_tier TEXT NOT NULL DEFAULT '',
+    legal_basis TEXT NOT NULL DEFAULT '',
+    assessment_id TEXT DEFAULT NULL,
+    obligations_assessed INTEGER NOT NULL DEFAULT 0,
+    obligations_note TEXT NOT NULL DEFAULT '',
+    next_review TEXT DEFAULT NULL,
+    review_trigger TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_ai_systems_updated ON ai_systems(updated_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_ai_systems_status ON ai_systems(status);
 `);
 
 // ── Post-schema migrations (idempotent via try/catch) ────────────────────────

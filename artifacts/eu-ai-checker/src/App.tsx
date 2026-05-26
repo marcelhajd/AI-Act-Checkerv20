@@ -6,6 +6,8 @@ import { QuestionnaireScreen } from "./components/QuestionnaireScreen";
 import { ResultsScreen } from "./components/ResultsScreen";
 import { AdminScreen } from "./components/AdminScreen";
 import { SessionBar } from "./components/SessionBar";
+import { InventoryPage } from "./pages/InventoryPage";
+import { SystemDetailPage } from "./pages/SystemDetailPage";
 import { evaluateAssessment as evaluateLocal } from "@workspace/compliance-engine";
 import * as api from "./lib/api";
 import { buildPayload, upsertSession, createSession, type CheckerSession } from "./lib/sessions";
@@ -67,6 +69,9 @@ export default function App() {
 
   // user_answers previous-save state (shown on WelcomeScreen)
   const [previousSave, setPreviousSave] = useState<PreviousSave | null>(null);
+
+  // Inventory navigation state
+  const [selectedSystemId, setSelectedSystemId] = useState<string | null>(null);
 
   // Restore from localStorage on mount
   useEffect(() => {
@@ -276,6 +281,24 @@ export default function App() {
     toast.success(`Session loaded: ${session.payload.company_name || "Unnamed"}`, { duration: 3000 });
   }, [screen]);
 
+  // Inventory navigation
+  const handleGoToInventory = useCallback(() => {
+    setSelectedSystemId(null);
+    setScreen("inventory");
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  const handleViewSystem = useCallback((id: string) => {
+    setSelectedSystemId(id);
+    setScreen("system_detail");
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  const handleBackFromDetail = useCallback(() => {
+    setScreen("inventory");
+    window.scrollTo({ top: 0 });
+  }, []);
+
   const showSessionBar = screen === "questionnaire" || screen === "results";
 
   return (
@@ -335,8 +358,21 @@ export default function App() {
             assessmentId={assessmentId}
             onRestart={handleRestart}
             onBackToQuestionnaire={handleBackToQuestionnaire}
+            onGoToInventory={handleGoToInventory}
           />
         </>
+      )}
+      {screen === "inventory" && (
+        <InventoryPage
+          onBack={() => { setScreen("welcome"); window.scrollTo({ top: 0 }); }}
+          onViewSystem={handleViewSystem}
+        />
+      )}
+      {screen === "system_detail" && selectedSystemId && (
+        <SystemDetailPage
+          systemId={selectedSystemId}
+          onBack={handleBackFromDetail}
+        />
       )}
     </>
   );

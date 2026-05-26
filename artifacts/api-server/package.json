@@ -11,7 +11,8 @@
     "test": "tsx src/tests/rules.test.ts",
     "test:integration": "tsx src/tests/evaluate.integration.test.ts",
     "test:sessions": "tsx src/tests/sessions.test.ts",
-    "test:user-answers": "tsx src/tests/userAnswers.test.ts"
+    "test:user-answers": "tsx src/tests/userAnswers.test.ts",
+    "test:ai-systems": "tsx src/tests/aiSystems.test.ts"
   },
   "dependencies": {
     "@workspace/api-zod": "workspace:*",

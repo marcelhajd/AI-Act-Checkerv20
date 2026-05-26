@@ -124,3 +124,100 @@ export interface DbStatusResponse {
 export function getDbStatus(): Promise<DbStatusResponse> {
   return request<DbStatusResponse>("/debug/db-status");
 }
+
+// ── AI System Inventory ───────────────────────────────────────────────────────
+
+export type AISystemStatus = "planned" | "in_development" | "pilot" | "in_production" | "deprecated";
+export type EUNexus = "yes" | "no" | "uncertain";
+
+export interface AISystem {
+  id: string;
+  name: string;
+  owner: string;
+  description: string;
+  status: AISystemStatus;
+  eu_nexus: EUNexus;
+  role: string;
+  risk_tier: string;
+  legal_basis: string;
+  assessment_id: string | null;
+  obligations_assessed: boolean;
+  obligations_note: string;
+  next_review: string | null;
+  review_trigger: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateAISystemInput {
+  name: string;
+  owner?: string;
+  description?: string;
+  status?: AISystemStatus;
+  eu_nexus?: EUNexus;
+  role?: string;
+  risk_tier?: string;
+  legal_basis?: string;
+  assessment_id?: string | null;
+  obligations_assessed?: boolean;
+  obligations_note?: string;
+  next_review?: string | null;
+  review_trigger?: string;
+}
+
+export interface UpdateAISystemInput {
+  name?: string;
+  owner?: string;
+  description?: string;
+  status?: AISystemStatus;
+  eu_nexus?: EUNexus;
+  role?: string;
+  risk_tier?: string;
+  legal_basis?: string;
+  obligations_assessed?: boolean;
+  obligations_note?: string;
+  next_review?: string | null;
+  review_trigger?: string;
+}
+
+export interface AISystemListResponse {
+  total: number;
+  systems: AISystem[];
+}
+
+export interface AISystemFilters {
+  status?: string;
+  role?: string;
+  risk_tier?: string;
+}
+
+export function createAISystem(input: CreateAISystemInput): Promise<AISystem> {
+  return request<AISystem>("/ai-systems", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function listAISystems(filters?: AISystemFilters): Promise<AISystemListResponse> {
+  const params = new URLSearchParams();
+  if (filters?.status) params.set("status", filters.status);
+  if (filters?.role) params.set("role", filters.role);
+  if (filters?.risk_tier) params.set("risk_tier", filters.risk_tier);
+  const qs = params.toString();
+  return request<AISystemListResponse>(`/ai-systems${qs ? "?" + qs : ""}`);
+}
+
+export function getAISystem(id: string): Promise<AISystem> {
+  return request<AISystem>(`/ai-systems/${id}`);
+}
+
+export function updateAISystem(id: string, input: UpdateAISystemInput): Promise<AISystem> {
+  return request<AISystem>(`/ai-systems/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteAISystem(id: string): Promise<void> {
+  return request<void>(`/ai-systems/${id}`, { method: "DELETE" });
+}

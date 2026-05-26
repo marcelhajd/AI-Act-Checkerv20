@@ -5,6 +5,7 @@ import sessionsRouter from "./sessions.js";
 import userAnswersRouter from "./userAnswers.js";
 import configRouter from "./config.js";
 import debugRouter from "./debug.js";
+import aiSystemsRouter from "./aiSystems.js";
 
 const router: IRouter = Router();
 
@@ -13,6 +14,7 @@ router.use(configRouter);
 router.use(assessmentsRouter);
 router.use(sessionsRouter);
 router.use(userAnswersRouter);
+router.use(aiSystemsRouter);
 router.use(debugRouter);
 
 export default router;
