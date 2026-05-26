@@ -1,2 +1,3 @@
 - [Shared compliance engine](compliance-engine.md) — Phase 1 complete; both artifacts import from @workspace/compliance-engine, no local rule/control/type duplicates remain.
 - [AI System Inventory — Phase 2](ai-inventory-phase2.md) — ai_systems table + CRUD API + Inventory/Detail screens; all 32 new tests pass.
+- [Auth — Phase 3](auth-phase3.md) — MVP single-admin password auth; cookie-parser signed cookies; requireAuth on ai-systems; 16 auth tests; aiSystems.test.ts updated to login first.

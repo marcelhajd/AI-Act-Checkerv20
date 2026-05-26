@@ -7,6 +7,7 @@ import configRouter from "./config.js";
 import debugRouter from "./debug.js";
 import aiSystemsRouter from "./aiSystems.js";
 import authRouter from "./auth.js";
+import { requireAuth } from "../lib/auth.js";
 
 const router: IRouter = Router();
 
@@ -16,6 +17,9 @@ router.use(authRouter);
 router.use(assessmentsRouter);
 router.use(sessionsRouter);
 router.use(userAnswersRouter);
+// Guard: runs requireAuth only for paths starting with /ai-systems
+// so public routes (/assessments, /sessions, /healthz, etc.) are unaffected
+router.use("/ai-systems", requireAuth);
 router.use(aiSystemsRouter);
 router.use(debugRouter);
 

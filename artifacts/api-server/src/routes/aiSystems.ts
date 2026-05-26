@@ -13,12 +13,7 @@ import {
   updateAISystem,
   deleteAISystem,
 } from "../db/aiSystems.js";
-import { requireAuth } from "../lib/auth.js";
-
 const router: IRouter = Router();
-
-// Apply requireAuth to every route in this file
-router.use(requireAuth);
 
 // POST /api/ai-systems — create a new AI system record
 router.post("/ai-systems", (req: Request, res: Response) => {
