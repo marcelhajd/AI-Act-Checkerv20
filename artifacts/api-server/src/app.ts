@@ -1,10 +1,31 @@
 import express, { type Express, type Request, type Response, type NextFunction } from "express";
 import cors from "cors";
+import cookieParser from "cookie-parser";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { warnIfUnconfigured } from "./lib/auth";
 
 const app: Express = express();
+
+// ── Cookie parser (used for signed HTTP-only session cookies) ─────────────────
+// SESSION_SECRET signs the cookie. Falls back to ADMIN_PASSWORD (also secret)
+// or a per-process random value (sessions lost on restart — development only).
+const sessionSecret =
+  process.env["SESSION_SECRET"] ??
+  process.env["ADMIN_PASSWORD"] ??
+  (() => {
+    const s = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+    logger.warn(
+      "SESSION_SECRET and ADMIN_PASSWORD are both unset. " +
+        "Using a random session secret — all sessions will be lost on server restart."
+    );
+    return s;
+  })();
+app.use(cookieParser(sessionSecret));
+
+// ── Auth configuration warning ────────────────────────────────────────────────
+warnIfUnconfigured();
 
 // ── Request size limits ───────────────────────────────────────────────────────
 app.use(express.json({ limit: "1mb" }));

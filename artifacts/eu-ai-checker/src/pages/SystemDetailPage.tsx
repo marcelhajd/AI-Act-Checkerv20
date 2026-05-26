@@ -56,6 +56,8 @@ const NEXT_STEPS: Record<string, string[]> = {
 interface Props {
   systemId: string;
   onBack: () => void;
+  onLogout: () => void;
+  onRequireReauth: () => void;
 }
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
@@ -71,7 +73,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-export function SystemDetailPage({ systemId, onBack }: Props) {
+export function SystemDetailPage({ systemId, onBack, onLogout, onRequireReauth }: Props) {
   const [system, setSystem] = useState<AISystem | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
@@ -93,9 +95,15 @@ export function SystemDetailPage({ systemId, onBack }: Props) {
           review_trigger: s.review_trigger,
         });
       })
-      .catch(() => toast.error("Could not load AI system."))
+      .catch((err: unknown) => {
+        if (err instanceof Error && err.message.includes("401")) {
+          onRequireReauth();
+        } else {
+          toast.error("Could not load AI system.");
+        }
+      })
       .finally(() => setLoading(false));
-  }, [systemId]);
+  }, [systemId, onRequireReauth]);
 
   const handleSave = async () => {
     if (!system) return;
@@ -105,8 +113,12 @@ export function SystemDetailPage({ systemId, onBack }: Props) {
       setSystem(updated);
       setEditing(false);
       toast.success("System updated");
-    } catch {
-      toast.error("Could not save changes.");
+    } catch (err) {
+      if (err instanceof Error && err.message.includes("401")) {
+        onRequireReauth();
+      } else {
+        toast.error("Could not save changes.");
+      }
     } finally {
       setSaving(false);
     }
@@ -154,7 +166,22 @@ export function SystemDetailPage({ systemId, onBack }: Props) {
         style={{ background: "#0D1B2A", borderBottom: "1px solid rgba(255,255,255,0.08)" }}
       >
         <Logo size="sm" />
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={onLogout}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-sans font-medium"
+            style={{
+              background: "transparent",
+              color: "rgba(255,255,255,0.4)",
+              border: "1px solid rgba(255,255,255,0.08)",
+            }}
+            title="Sign out of workspace"
+          >
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+              <path d="M5 2H2a1 1 0 00-1 1v8a1 1 0 001 1h3M9 10l3-3-3-3M12 7H5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Sign out
+          </button>
           {!editing && (
             <button
               onClick={() => setEditing(true)}

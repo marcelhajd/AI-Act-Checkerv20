@@ -18,6 +18,8 @@ export interface EvaluateResponse extends EvaluationResult {
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     headers: { "Content-Type": "application/json" },
+    // Always include cookies so the HTTP-only session cookie is sent for protected routes
+    credentials: "include",
     ...options,
   });
   if (!res.ok) {
@@ -220,4 +222,36 @@ export function updateAISystem(id: string, input: UpdateAISystemInput): Promise<
 
 export function deleteAISystem(id: string): Promise<void> {
   return request<void>(`/ai-systems/${id}`, { method: "DELETE" });
+}
+
+// ── Auth ──────────────────────────────────────────────────────────────────────
+
+export interface AuthMeResponse {
+  authenticated: boolean;
+}
+
+/** Returns current auth status. Never throws — returns { authenticated: false } on error. */
+export async function getAuthMe(): Promise<AuthMeResponse> {
+  try {
+    return await request<AuthMeResponse>("/auth/me");
+  } catch {
+    return { authenticated: false };
+  }
+}
+
+/** Attempt login with password. Throws on failure (wrong password, server error). */
+export function login(password: string): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>("/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ password }),
+  });
+}
+
+/** Log out. Always resolves (logout is best-effort). */
+export async function logout(): Promise<void> {
+  try {
+    await request<{ ok: boolean }>("/auth/logout", { method: "POST" });
+  } catch {
+    // Logout is best-effort — ignore server errors
+  }
 }

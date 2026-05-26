@@ -6,6 +6,7 @@ import { QuestionnaireScreen } from "./components/QuestionnaireScreen";
 import { ResultsScreen } from "./components/ResultsScreen";
 import { AdminScreen } from "./components/AdminScreen";
 import { SessionBar } from "./components/SessionBar";
+import { LoginModal } from "./components/LoginModal";
 import { InventoryPage } from "./pages/InventoryPage";
 import { SystemDetailPage } from "./pages/SystemDetailPage";
 import { evaluateAssessment as evaluateLocal } from "@workspace/compliance-engine";
@@ -73,6 +74,10 @@ export default function App() {
   // Inventory navigation state
   const [selectedSystemId, setSelectedSystemId] = useState<string | null>(null);
 
+  // Auth state — null means "not yet checked"
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const [showLoginModal, setShowLoginModal] = useState(false);
+
   // Restore from localStorage on mount
   useEffect(() => {
     const savedIntake = loadIntake();
@@ -100,6 +105,11 @@ export default function App() {
         }
       }).catch(() => { /* silently ignore if API unavailable */ });
     }
+
+    // Check auth status on mount (so the Inventory button reacts immediately)
+    api.getAuthMe().then(({ authenticated }) => {
+      setIsAuthenticated(authenticated);
+    });
 
     // Development-safe DB status check — confirms active DB path and row counts
     api.getDbStatus()
@@ -281,11 +291,40 @@ export default function App() {
     toast.success(`Session loaded: ${session.payload.company_name || "Unnamed"}`, { duration: 3000 });
   }, [screen]);
 
-  // Inventory navigation
-  const handleGoToInventory = useCallback(() => {
+  // Auth handlers
+  const handleLoginSuccess = useCallback(() => {
+    setIsAuthenticated(true);
+    setShowLoginModal(false);
     setSelectedSystemId(null);
     setScreen("inventory");
     window.scrollTo({ top: 0 });
+  }, []);
+
+  const handleLogout = useCallback(async () => {
+    await api.logout();
+    setIsAuthenticated(false);
+    setScreen("welcome");
+    setShowLoginModal(false);
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  // Called by Inventory/Detail pages when a 401 is received mid-session
+  const handleRequireReauth = useCallback(() => {
+    setIsAuthenticated(false);
+    setShowLoginModal(true);
+  }, []);
+
+  // Inventory navigation — check auth first
+  const handleGoToInventory = useCallback(async () => {
+    const { authenticated } = await api.getAuthMe();
+    setIsAuthenticated(authenticated);
+    if (authenticated) {
+      setSelectedSystemId(null);
+      setScreen("inventory");
+      window.scrollTo({ top: 0 });
+    } else {
+      setShowLoginModal(true);
+    }
   }, []);
 
   const handleViewSystem = useCallback((id: string) => {
@@ -303,6 +342,12 @@ export default function App() {
 
   return (
     <>
+      {showLoginModal && (
+        <LoginModal
+          onSuccess={handleLoginSuccess}
+          onClose={() => setShowLoginModal(false)}
+        />
+      )}
       {screen === "welcome" && (
         <WelcomeScreen
           onStart={handleStart}
@@ -366,12 +411,16 @@ export default function App() {
         <InventoryPage
           onBack={() => { setScreen("welcome"); window.scrollTo({ top: 0 }); }}
           onViewSystem={handleViewSystem}
+          onLogout={handleLogout}
+          onRequireReauth={handleRequireReauth}
         />
       )}
       {screen === "system_detail" && selectedSystemId && (
         <SystemDetailPage
           systemId={selectedSystemId}
           onBack={handleBackFromDetail}
+          onLogout={handleLogout}
+          onRequireReauth={handleRequireReauth}
         />
       )}
     </>

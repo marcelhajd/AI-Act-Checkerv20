@@ -1,7 +1,9 @@
-// TODO (security): These routes are currently unprotected — no authentication or
-// authorisation is enforced. Any client with network access can read, create,
-// update, or delete AI system records. Add auth middleware before any production
-// or multi-tenant deployment.
+/**
+ * AI Systems routes — protected by requireAuth middleware.
+ *
+ * TODO (auth): This uses MVP single-admin password auth. Replace with a proper
+ * multi-user auth provider (Clerk, Supabase, Auth0) before multi-tenant use.
+ */
 
 import { Router, type IRouter, type Request, type Response } from "express";
 import {
@@ -11,8 +13,12 @@ import {
   updateAISystem,
   deleteAISystem,
 } from "../db/aiSystems.js";
+import { requireAuth } from "../lib/auth.js";
 
 const router: IRouter = Router();
+
+// Apply requireAuth to every route in this file
+router.use(requireAuth);
 
 // POST /api/ai-systems — create a new AI system record
 router.post("/ai-systems", (req: Request, res: Response) => {

@@ -39,9 +39,11 @@ const ROLE_LABELS: Record<string, string> = {
 interface Props {
   onBack: () => void;
   onViewSystem: (id: string) => void;
+  onLogout: () => void;
+  onRequireReauth: () => void;
 }
 
-export function InventoryPage({ onBack, onViewSystem }: Props) {
+export function InventoryPage({ onBack, onViewSystem, onLogout, onRequireReauth }: Props) {
   const [systems, setSystems] = useState<AISystem[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -53,12 +55,16 @@ export function InventoryPage({ onBack, onViewSystem }: Props) {
       const res = await api.listAISystems(f);
       setSystems(res.systems);
       setTotal(res.total);
-    } catch {
-      toast.error("Could not load AI systems — API may be unavailable.");
+    } catch (err) {
+      if (err instanceof Error && err.message.includes("401")) {
+        onRequireReauth();
+      } else {
+        toast.error("Could not load AI systems — API may be unavailable.");
+      }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [onRequireReauth]);
 
   useEffect(() => { load(filters); }, [load, filters]);
 
@@ -68,8 +74,12 @@ export function InventoryPage({ onBack, onViewSystem }: Props) {
       await api.deleteAISystem(id);
       toast.success(`"${name}" deleted`);
       load(filters);
-    } catch {
-      toast.error("Could not delete — try again.");
+    } catch (err) {
+      if (err instanceof Error && err.message.includes("401")) {
+        onRequireReauth();
+      } else {
+        toast.error("Could not delete — try again.");
+      }
     }
   };
 
@@ -83,20 +93,37 @@ export function InventoryPage({ onBack, onViewSystem }: Props) {
         style={{ background: "#0D1B2A", borderBottom: "1px solid rgba(255,255,255,0.08)" }}
       >
         <Logo size="sm" />
-        <button
-          onClick={onBack}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-sans font-medium"
-          style={{
-            background: "rgba(255,255,255,0.07)",
-            color: "rgba(255,255,255,0.65)",
-            border: "1px solid rgba(255,255,255,0.12)",
-          }}
-        >
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-            <path d="M11 7H3M3 7L6 4M3 7L6 10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          Back
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={onLogout}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-sans font-medium"
+            style={{
+              background: "transparent",
+              color: "rgba(255,255,255,0.4)",
+              border: "1px solid rgba(255,255,255,0.08)",
+            }}
+            title="Sign out of workspace"
+          >
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+              <path d="M5 2H2a1 1 0 00-1 1v8a1 1 0 001 1h3M9 10l3-3-3-3M12 7H5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Sign out
+          </button>
+          <button
+            onClick={onBack}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-sans font-medium"
+            style={{
+              background: "rgba(255,255,255,0.07)",
+              color: "rgba(255,255,255,0.65)",
+              border: "1px solid rgba(255,255,255,0.12)",
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+              <path d="M11 7H3M3 7L6 4M3 7L6 10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Back
+          </button>
+        </div>
       </header>
 
       <main className="flex-1 px-4 sm:px-8 py-8 max-w-6xl mx-auto w-full space-y-6">
