@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { Logo } from "../components/Logo";
 import { Footer } from "../components/Footer";
+import { EvidenceSection } from "../components/EvidenceSection";
 import type { AISystem, AISystemStatus, UpdateAISystemInput } from "../lib/api";
 import * as api from "../lib/api";
 
@@ -382,6 +383,9 @@ export function SystemDetailPage({ systemId, onBack, onLogout, onRequireReauth }
             </ol>
           </div>
         )}
+
+        {/* Evidence */}
+        <EvidenceSection aiSystemId={system.id} onRequireReauth={onRequireReauth} />
 
         {/* Assessment link */}
         {system.assessment_id && (

@@ -2,14 +2,20 @@
  * Auth routes — MVP single-admin password authentication.
  *
  * POST /api/auth/login  — verifies ADMIN_PASSWORD, issues HTTP-only signed cookie
+ *   Rate-limited: max 10 requests per 15 minutes per IP (failed or not).
  * POST /api/auth/logout — clears session cookie and removes token from store
  * GET  /api/auth/me     — returns { authenticated: boolean }
+ *
+ * SESSION_SECRET should be set as a separate environment variable from
+ * ADMIN_PASSWORD for strict credential separation. If SESSION_SECRET is not
+ * set, ADMIN_PASSWORD is used as a fallback (acceptable for MVP single-admin).
  *
  * TODO (auth): Replace with a proper multi-user auth provider (Clerk, Supabase,
  * Auth0) if the workspace ever needs per-user accounts.
  */
 
 import { Router, type IRouter, type Request, type Response } from "express";
+import { rateLimit } from "express-rate-limit";
 import {
   checkPassword,
   generateSessionToken,
@@ -30,8 +36,19 @@ const COOKIE_OPTIONS = {
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
 };
 
+// Rate limiter: max 10 login attempts per IP per 15-minute window.
+// Applies only to POST /api/auth/login — does not affect any other route.
+const loginRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  limit: 10,
+  standardHeaders: true,  // Return rate limit info in RateLimit-* headers
+  legacyHeaders: false,
+  message: { error: "Too many login attempts. Please try again later." },
+  skipSuccessfulRequests: false, // Count all requests, successful or not
+});
+
 // POST /api/auth/login
-router.post("/auth/login", (req: Request, res: Response) => {
+router.post("/auth/login", loginRateLimiter, (req: Request, res: Response) => {
   if (!isAuthConfigured()) {
     res.status(503).json({
       error: "Auth not configured",

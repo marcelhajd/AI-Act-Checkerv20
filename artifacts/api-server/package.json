@@ -13,7 +13,8 @@
     "test:sessions": "tsx src/tests/sessions.test.ts",
     "test:user-answers": "tsx src/tests/userAnswers.test.ts",
     "test:ai-systems": "tsx src/tests/aiSystems.test.ts",
-    "test:auth": "tsx src/tests/auth.test.ts"
+    "test:auth": "tsx src/tests/auth.test.ts",
+    "test:evidence": "tsx src/tests/evidence.test.ts"
   },
   "dependencies": {
     "@workspace/api-zod": "workspace:*",
@@ -24,6 +25,7 @@
     "cors": "^2",
     "drizzle-orm": "catalog:",
     "express": "^5",
+    "express-rate-limit": "^8.5.2",
     "pino": "^9",
     "pino-http": "^10"
   },
@@ -32,6 +34,7 @@
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
+    "@types/express-rate-limit": "^6.0.2",
     "@types/node": "catalog:",
     "esbuild": "^0.27.3",
     "esbuild-plugin-pino": "^2.3.3",

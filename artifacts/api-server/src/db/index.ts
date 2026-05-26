@@ -144,6 +144,24 @@ db.exec(`
 
   CREATE INDEX IF NOT EXISTS idx_ai_systems_updated ON ai_systems(updated_at DESC);
   CREATE INDEX IF NOT EXISTS idx_ai_systems_status ON ai_systems(status);
+
+  CREATE TABLE IF NOT EXISTS evidence_items (
+    id TEXT PRIMARY KEY,
+    ai_system_id TEXT NOT NULL REFERENCES ai_systems(id) ON DELETE CASCADE,
+    control_id TEXT DEFAULT NULL,
+    evidence_type TEXT NOT NULL DEFAULT 'other',
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    evidence_text TEXT DEFAULT NULL,
+    evidence_url TEXT DEFAULT NULL,
+    owner TEXT DEFAULT NULL,
+    status TEXT NOT NULL DEFAULT 'missing',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_evidence_ai_system ON evidence_items(ai_system_id);
+  CREATE INDEX IF NOT EXISTS idx_evidence_status ON evidence_items(status);
 `);
 
 // ── Post-schema migrations (idempotent via try/catch) ────────────────────────
@@ -183,6 +201,11 @@ try {
   db.exec(`CREATE INDEX IF NOT EXISTS idx_assessments_created ON assessments(created_at DESC)`);
 } catch { /* already exists */ }
 
+// ai_systems index (idempotent)
+try {
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_ai_systems_role ON ai_systems(role)`);
+} catch { /* already exists */ }
+
 // ── Startup log ──────────────────────────────────────────────────────────────
 logger.info({ db_path: DB_PATH }, "SQLite database opened");
 
@@ -194,6 +217,7 @@ export interface DbStatusCounts {
   gaps: number;
   user_answers: number;
   checker_sessions: number;
+  evidence_items: number;
 }
 
 export function getDbStatusCounts(): DbStatusCounts {
@@ -212,6 +236,7 @@ export function getDbStatusCounts(): DbStatusCounts {
     gaps: count("gaps"),
     user_answers: count("user_answers"),
     checker_sessions: count("checker_sessions"),
+    evidence_items: count("evidence_items"),
   };
 }
 

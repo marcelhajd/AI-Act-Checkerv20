@@ -224,6 +224,123 @@ export function deleteAISystem(id: string): Promise<void> {
   return request<void>(`/ai-systems/${id}`, { method: "DELETE" });
 }
 
+// ── Evidence ──────────────────────────────────────────────────────────────────
+
+export type EvidenceStatus =
+  | "missing"
+  | "planned"
+  | "collected"
+  | "reviewed"
+  | "accepted"
+  | "not_applicable";
+
+export type EvidenceType =
+  | "system_description"
+  | "provider_documentation"
+  | "instructions_for_use"
+  | "marketing_or_sales_material"
+  | "terms_of_service"
+  | "vendor_contract"
+  | "human_oversight_process"
+  | "data_governance_note"
+  | "risk_management_note"
+  | "technical_documentation"
+  | "logging_or_records"
+  | "post_market_monitoring"
+  | "incident_management"
+  | "other";
+
+export const EVIDENCE_TYPE_LABELS: Record<EvidenceType, string> = {
+  system_description: "System Description",
+  provider_documentation: "Provider Documentation",
+  instructions_for_use: "Instructions for Use",
+  marketing_or_sales_material: "Marketing / Sales Material",
+  terms_of_service: "Terms of Service",
+  vendor_contract: "Vendor Contract",
+  human_oversight_process: "Human Oversight Process",
+  data_governance_note: "Data Governance Note",
+  risk_management_note: "Risk Management Note",
+  technical_documentation: "Technical Documentation",
+  logging_or_records: "Logging / Records",
+  post_market_monitoring: "Post-Market Monitoring",
+  incident_management: "Incident Management",
+  other: "Other",
+};
+
+export const EVIDENCE_STATUS_LABELS: Record<EvidenceStatus, string> = {
+  missing: "Missing",
+  planned: "Planned",
+  collected: "Collected",
+  reviewed: "Reviewed",
+  accepted: "Accepted",
+  not_applicable: "N/A",
+};
+
+export interface EvidenceItem {
+  id: string;
+  ai_system_id: string;
+  control_id: string | null;
+  evidence_type: EvidenceType;
+  title: string;
+  description: string;
+  evidence_text: string | null;
+  evidence_url: string | null;
+  owner: string | null;
+  status: EvidenceStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateEvidenceInput {
+  ai_system_id: string;
+  control_id?: string | null;
+  evidence_type: EvidenceType;
+  title: string;
+  description?: string;
+  evidence_text?: string | null;
+  evidence_url?: string | null;
+  owner?: string | null;
+  status?: EvidenceStatus;
+}
+
+export interface UpdateEvidenceInput {
+  control_id?: string | null;
+  evidence_type?: EvidenceType;
+  title?: string;
+  description?: string;
+  evidence_text?: string | null;
+  evidence_url?: string | null;
+  owner?: string | null;
+  status?: EvidenceStatus;
+}
+
+export interface EvidenceListResponse {
+  total: number;
+  items: EvidenceItem[];
+}
+
+export function listEvidence(aiSystemId: string): Promise<EvidenceListResponse> {
+  return request<EvidenceListResponse>(`/evidence?ai_system_id=${encodeURIComponent(aiSystemId)}`);
+}
+
+export function createEvidence(input: CreateEvidenceInput): Promise<EvidenceItem> {
+  return request<EvidenceItem>("/evidence", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateEvidence(id: string, input: UpdateEvidenceInput): Promise<EvidenceItem> {
+  return request<EvidenceItem>(`/evidence/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteEvidence(id: string): Promise<void> {
+  return request<void>(`/evidence/${id}`, { method: "DELETE" });
+}
+
 // ── Auth ──────────────────────────────────────────────────────────────────────
 
 export interface AuthMeResponse {
